@@ -1,0 +1,254 @@
+# Contract Catalog - Specification
+
+This is the specification document for the contract catalog used in C#V components.
+
+## Summary
+
+This section is informative only and provides context.
+
+C#V components that need to know about code contracts for the .NET runtime and third-party libraries can load this catalog, and query it. For instance the C#V analyzer can warn a user if the contract for an API they are using is unavailable. The C#V converter to Dafny can load the contract of a known API and add preconditions and postconditions around that call.
+
+This catalog is provided separately so that when a new version with more code contracts is available, the component that uses it doesn't have to be recompiled and republished. For that to work (excluding analyzers, see below) the project that references the component just needs to specify explicitly the updated version of the contract catalog to use, and more generally to rely on the NuGet package version resolution system to pick the version.
+
+In the case of an analyzer this version experiments with a loading pattern where the analyzer doesn't ship with the contract catalog it references, but is installed with other tools that do, and at runtime a contract catalog package will be available to be loaded alongside the analyzer.
+
+## Architecture
+
+The contract catalog is a .NET library compiled for netstandard 2.0, to ensure it can be used by the C#V analyzer. The contract catalog and the C#V analyzer both target the x64 platform only, and do not target arm64.
+
+This assembly references the data model assembly as an ordinary package, which includes the `Microsoft.Bcl.HashCode` assembly, to ensure it will be loaded by a Roslyn analyzer. The version of `System.Text.Json` the data model depends on for serializer contexts is not packaged and is the minimum version that supports this feature. It should not create problems when loaded. Similar issues exist for `System.Collections.Immutable` and `System.Memory`. Making sure that compatible versions are loaded is the responsibility of the client.
+
+The catalog contains:
++ Contracts for all supported assemblies, stored as binary data in embedded resources.
++ Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 2.0.
+
+The catalog relies on a custom reader to get the contract from resources and create the `MethodContract` object.
+
+A `MethodContract` object may contain a reference to an inherited method in its `InheritDoc` member. This reference can be used to query the catalog again, recursively, until the final object is reached. This chain of queries can contain a cycle; it is the responsibility of the client to avoid it and stop querying the contract catalog.
+
+A debug version of the package, with the `-Debug` suffix, is provided to assist in debugging a client assembly.
+
+Unless specified otherwise, all reference types, including `String`, are non-nullable.
+
+Unless specified otherwise, all method arguments must be non-null, otherwise the method throws `ArgumentNullException`.
+
+The contract catalog contains three projects (discounting test projects):
++ The main library, published in the package and the subject of this specification.
++ The reader/writer library used to serialize and deserialize resource files. This one is published alongside the main library so that the library can read and deserialize resource files. This library is not visible to the client and has `internal` APIs visible to the packer, the main library and the test projects only. See the [Reader Writer](#reader-writer) section.
++ The packer tool, that runs before the library compiles, generating the resource files the library depends on using the writer. This tool is not published. See the [Packer](#packer) section.
+
+The reader/writer could be shared code instead of a separate project, but this is not worth the organizational tradeoff. The additional loading time entailed by using a separate library is not significant enough.
+
+## Resources
+
+Resources are stored as embedded files. Each file contains contracts for one assembly, is called `contracts.bin` and stored in the `<assembly name>/<assembly version>` subdirectory of a resource directory. They contain binary data to be deserialized using a custom reader (see the [Reader Writer](#reader-writer) section) into an `AssemblyContract` object and all other objects it references.
+
+Resources that don't follow this two-level path and file name are ignored.
+
+Reading and deserializing the data is a lazy operation executed when the data is needed by the client.
+
+After deserialization the `AssemblyContract` is browsed to fill dictionaries as specified in the [Filling Dictionaries](#filling-dictionaries) section. Once read, the stream holding the data is discarded. Since the dictionaries contain the loaded contracts each resource is loaded at most once, barring concurrent load when the resource is loaded from multiple threads at the same time, in which case all instances but one are discarded.
+
+In the project, resources have an associated logical name that uses the `%(RecursiveDir)%(Filename)%(Extension)` format. To locate a resource file, the catalog splits the resource name using the `\` or `/` separator, to obtain the assembly name directory, the version directory and the resource file name.
+
+## Queries
+
+`ContractCatalog` is a static class, resides in the `CSharpV.Contracts.Catalog` namespace, and provides all query methods.
+
+Queries don't throw exceptions (after validating arguments) unless it is `OutOfMemoryException`. If an exception occurs during a query, it is caught and a "last error" property is set with information about the exception (see below). These properties are nullable `Exception` objects, static, initialized to `null`. A new exception replaces `null` (in an atomic operation), but all subsequent exceptions are silently discarded so that only the first error is recorded.
++ Exceptions thrown during a call to `ReadAssemblyContract` are stored in the `LastReadException` property.
++ All other exceptions caught are stored in the `LastException` property.
+
+An analyzer using the contract catalog is expected to report these exceptions as errors during the build phase.
+
+When looking up an assembly name, case-insensitive ordinal comparison is used.
+
+### Thread safety
+
+The contract catalog must expect all methods to be called concurrently, and keeps a global cache of loaded resources.
+
+Dictionaries built in the [Filling Dictionaries](#filling-dictionaries) section are built only once, even if the first queries are concurrent, for example with `Lazy<T>`.
+
+### Unique ID
+
+Each combination of assembly name and version has a unique ID, `{assemblyName-upper}/{version}`, with `{assemblyName-upper}` the assembly name converted to upper-case using the invariant culture (to help ensure uniqueness) and `{version}` the assembly version with all four parts separated by dots.
+
+### Filling Dictionaries
+
+Before the first query of `TryGetAssemblyVersionList` or `TryGetMethodContract` the class fills two dictionaries:
++ A dictionary of `string` / `ImmutableArray<Version>` from the list of resources. Each resource name has the format assembly name / version / file name. The assembly name is converted to upper-case using the invariant culture and is used as a key in the dictionary, each version (valid by construction, since the packer only created valid version directories) is added to the corresponding list and the file name is ignored. This dictionary is used later by the `TryGetAssemblyVersionList` method.
++ A dictionary of `string` / `string` that associates the unique ID made from the assembly name and the version to the corresponding resource name.
+
+The class keeps a dictionary of loaded resources, that associates the unique ID of each resource loaded successfully with the method table of its `AssemblyContract` (see below). This dictionary is initially empty.
+
+The class also keeps a set of the unique IDs of resources that failed to load. This set is initially empty.
+
+These two collections are shared by all threads and support concurrent access, for instance by using `ConcurrentDictionary`. Adding the same unique ID to the set of failed loads from several threads is harmless.
+
+Once an `AssemblyContract` is loaded from resources, its method table is built. The method table is a dictionary of `string` / `MethodContract` with an entry for each method of each type in each namespace:
++ The key is the full method signature `{Namespace}.{TypeName}.{Signature}`, built from the `Signature` member of the `TypeContract` object (the declaring type signature, which is `{Namespace}.{TypeName}`), a dot and the `Signature` member of the `MethodContract` object, as described in the [data model][data-model-spec]. This is the string the packer checks for uniqueness (see the [Packer](#packer) section), and the documentation comment ID of the method without its `M:` prefix.
++ The value is the `MethodContract` object.
+
+Keys of the method table are compared using case-sensitive ordinal comparison.
+
+The method table is built completely before it is added to the dictionary of loaded resources, and is never modified afterward, so that a concurrent query never sees a partially filled table. If another thread has added a method table for the same unique ID in the meantime, that table is kept and used, and the new one is discarded.
+
+### TryGetAssemblyVersionList
+
+The contract catalog provides the following method:
+
+`bool TryGetAssemblyVersionList(string assemblyName, out ImmutableArray<Version> assemblyVersionList)`
+
+`assemblyName` must not be empty, otherwise the method throws `ArgumentException`.
+
+If `assemblyName`, converted to upper-case using the invariant culture, can be found in the dictionary created at the first query, this method returns `true` and `assemblyVersionList` contains at least one entry. Each entry is a `System.Version` object. The list may contain the `0.0.0.0` version, but it contains only valid versions (for a .NET assembly) with all four parts set. It never contains anything like `1.0.0.-1`, for instance. The list is sorted in ascending order (for versions) and doesn't contain duplicates.
+
+Otherwise, `assemblyName` is not a known assembly: the method returns `false` and an empty list.
+
+Given an assembly, its current version and `assemblyVersionList`, one can figure out which is the closest version the catalog supports for this assembly.
+
+### TryGetMethodContract
+
+Once a client has obtained the `assemblyVersionList` object, they are responsible for selecting the version they want. Then, given a version they can call the following method:
+
+`bool TryGetMethodContract(string assemblyName, Version version, string fullMethodSignature, out MethodContract methodContract)`
+
+`assemblyName` and `fullMethodSignature` must not be empty, otherwise the method throws `ArgumentException`.
+
+`version` must have all four parts filled, with each part between 0 and 65535. If the parameter is not valid, the method throws `ArgumentException`.
+
+The method does the following:
++ Get the unique ID from `assemblyName` and `version` (see the [Unique ID](#unique-id) section).
++ If the unique ID is in the set of resources that failed to load, return `false`.
++ If the unique ID is a key in the dictionary of loaded resources, get the method table and look for the method signature (see below).
++ Otherwise, look up the unique ID in the dictionary of resource names. If it is not found, add the ID to the set of failed loads and return `false`.
++ Read the resource, using the resource name found, into a byte array, and load it with `ReadAssemblyContract`. If reading the resource or `ReadAssemblyContract` throws an exception, add the ID to the set of failed loads and return `false`. Only exceptions thrown by `ReadAssemblyContract` itself are stored in `LastReadException`; other exceptions are stored in `LastException`.
++ Otherwise, build the method table of the `AssemblyContract` object and add it to the dictionary of loaded resources, as specified in the [Filling Dictionaries](#filling-dictionaries) section.
+
+At this point either the method returned `false` or we have obtained the method table of the assembly.
+
+`fullMethodSignature` can be obtained from the Roslyn documentation comment ID for the method by skipping the `M:` prefix (if the prefix is not stripped, the method will return `false`).
+
+Finally, the contract catalog looks up `fullMethodSignature` in the method table to get the `MethodContract` object.
+
+If the method signature cannot be found, the method returns `false`.
+
+Otherwise, this method returns `true` and sets `methodContract` to the object found. It contains preconditions, postconditions and exceptions for this method, stored in the catalog.
+
+If the method returns `false`, `methodContract` is set to `MethodContract.Empty`.
+
+The `MethodContract.InheritDoc` member may contain either:
++ `null`. No further action is expected from the client. Precondition, postcondition and exception collections contain the contract. If they are all empty it only means the method has no contract.
++ `FullMethodName.Empty`, in which case the client is expected to locate the interface, or the base method, that this value implies, then call the contract catalog methods again.
++ A reference to a `FullMethodName` object, in which case the client is expected to locate the method this value refers to, then query the contract catalog again.
+
+For the non-null case it is possible that the client would end up in a cycle. It is the responsibility of the client to avoid this cycle.
+
+To help clients follow the chain of inherited method documentation the following method is also available:
+
+`bool TryGetMethodContract(string assemblyName, Version version, FullMethodName fullMethodName, out MethodContract methodContract)`
+
+It takes a `FullMethodName` object instead of a `fullMethodSignature` and otherwise performs identically, the key in the method table being `{Namespace}.{TypeName}.{Signature}` built from the members of `fullMethodName`. Given a `fullMethodName` the client must determine which assembly and which version to use, with a call to `TryGetAssemblyVersionList` for that assembly.
+
+If `fullMethodName.IsValid` is `false` (which is the case for `FullMethodName.Empty`) the method throws `ArgumentException`.
+
+### ResetAll
+
+The `ResetAll` method is an internal method, visible only to the test projects, that cleans up all caches and clears errors. It leaves dictionaries that are built once and never change untouched. Its main use is to help testing the library, as a tear-down step. A test project should wait until all queries are completed before calling it.
+
+## Reader Writer
+
+This section is dedicated to the library that reads from and writes to binary files to serialize and deserialize `AssemblyContract` objects.
+
+Only objects from the [data model][data-model-spec], enums, collections (the item type must be one of the supported types), `string` and `bool` are supported.
+
+For objects from the data model, the order in which members are serialized and deserialized is the order in the tables in the [data model][data-model-spec] specification.
+
+The binary format doesn't contain any header or version, because the contract catalog both reads and writes it, and never exchanges this data with another component. The [Architecture](#architecture) section specifies the version of the data model to use, and the `C-Sharp-V.DataModel` package version is the ultimate reference as to which version of the data model a given contract catalog refers to.
+
+The library reads and writes integers using little endian.
+
+### WriteAssemblyContract
+
+To write a contract, use the following method:
+
+`void WriteAssemblyContract(Stream stream, AssemblyContract assemblyContract, out int length)`
+
+The stream must be writable but doesn't have to be seekable. No check is made to ensure the current position is zero.
+
+Starting from the `assemblyContract` object, the method serializes data to the stream. Since the list of supported objects is known, each object has a known list of members. For each of them:
++ If a reference to another object:
+  * If the type is nullable, write: zero if the reference is `null`, otherwise FFFFFFFF, as a 32-bit value.
+  * If the reference is not null, the other object is serialized, recursively.
++ If an enum, the data is converted to an `int` then written down as a 32-bit value, little endian.
++ If a collection of items the item type is known. The method writes the number of items as a 32-bit value, little endian, then each item in turn.
++ If a `string` the method converts the string to an array of bytes using UTF8, then writes down the 32-bit array length followed by the array bytes. The array bytes are padded with zeroes (not included in the length) at the end to align the number of bytes written to a multiple of 4 bytes.
++ If a `bool` then writes down the value, `0` for `false` and `1` for `true`, as a 32-bit value, little endian.
+
+Upon return `length` contains the number of bytes written to the stream.
+
+### ReadAssemblyContract
+
+To read a contract, use the following method:
+
+`AssemblyContract ReadAssemblyContract(byte[] data)`
+
+While serializing an object always succeeds, deserializing can fail. In the rest of this section, *throws* means throw an `InvalidDataException` with a message that is `{type}.{name}: {reason}.` where `{type}` and `{name}` are the type of the object and the name of the member being deserialized, respectively, and `{reason}` is the reason for failure. The reason does not end with a period.
+
+Before reading from the byte array the method checks whether the position after the read would exceed its length. If it would, it throws with `Data length exceeded`.
+
+Assuming an `assemblyContract` root object, the method deserializes data from the byte array. Since the list of supported objects is known, each object has a known list of members. For each of them:
++ If a reference to another object:
+  * If the type is nullable, reads a 32-bit value. If the value is zero the reference is set to `null`; if the value is different from FFFFFFFF the method throws with `Invalid nullable reference`.
+  * Otherwise the reference is not null and this other object is deserialized, recursively.
++ If an enum, the method reads an `int` as a 32-bit value, little endian, then converts it to an enum value. If the enum value is not one of the defined values it throws with `Invalid enum value '{0}'` where `{0}` is the `int` value read.
++ If a collection of items the item type is known. The method reads the number of items as a 32-bit value, little endian, then loops to read each of them in turn. If the count is negative, it throws `Negative count of items ({0})` where `{0}` is the count.
++ If a `string` the method reads the 32-bit string length, then reads the corresponding amount of bytes and converts them from UTF8 (using a conversion that fails or throws on error), then skips the padding created by the writer (whether it contains zeroes or not). If the length is negative, it throws `Negative string size ({0})` where `{0}` is the length. If the conversion failed, it throws `Invalid string format`.
++ If a `bool` the method reads a 32-bit, little endian value. If the value is `0` the member is set to `false`, if the value is `1` the member is set to `true`, otherwise the method throws with `Invalid boolean value '{0}'` where `{0}` is the value.
+
+If there are remaining bytes not read in the array, the method throws `InvalidDataException` with `{0} unread trailing byte(s).` message (this message is not associated with a member name, and the period at the end is intended) where `{0}` is the number of bytes remaining.
+
+## Packer
+
+The packer is a tool run only during compilation of the contract catalog library. It has no help and only informational messages if an error occurs.
+
+It takes the following parameters:
++ The path to a directory containing subdirectories as described in the [resources](#resources) section. These directories contain json files using the format described in the [Code Contract File Format][code-contract-format-spec] specification. The tool supports version 1.0 of this format. All files are expected to be included in the git repository. All assembly names must be unique when compared case-insensitively. All version subdirectories must be valid versions for a .NET assembly, with all four parts filled and in canonical form: each part is written in decimal with no sign, spaces or leading zeros, so that the directory name is identical to the string returned by `Version.ToString()` for that version. Each part must be between 0 and 65535, the range of the 16-bit values that assembly metadata uses to store a version.
++ The path to the resource directory where to write serialized files. Files are serialized using the [Reader Writer](#reader-writer) library, and are not expected to be included in the git repository.
+
+The packer exits with an error message if these arguments are not provided. Additional arguments are ignored.
+
+Before starting to enumerate, the tool cleans up the destination directory by removing all subdirectories. If the destination directory doesn't exist it is created. If cleaning up or creating the destination directory failed, the packer exits with an error message and the user must retry compiling the solution.
+
+The tool enumerates directories and subdirectories in the first path, and for each of them:
++ Looks for a file called `contracts.json`.
++ Deserializes the file using the `System.Text.Json` deserializer, as an envelope around an `AssemblyContract` object. Deserialization uses the rules found in the [Code Contract File Format][code-contract-format-spec] specification.
++ Checks that `FormatVersion` is 1.0 in the envelope and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
++ Checks that all strings are valid UTF-16 with no lone surrogates.
++ Checks that all enum values are valid values as defined by their type.
++ Checks that the version directory name is a valid version in canonical form.
++ Checks that `Name` and `Version` members of the `AssemblyContract` match their respective directory names.
++ Checks that for all methods the full signature `{Namespace}.{TypeName}.{Signature}` is unique within their assembly.
++ Creates the corresponding subdirectory in resources if the directory doesn't already exist.
++ Creates a file called `contracts.bin` in the directory created at the previous step.
++ Serializes the `AssemblyContract` object using the writer library.
+
+Strings are compared using ordinal comparison.
+
+An assembly name directory with no version, or a version directory with no `contracts.json` file is an error. Files other than `contracts.json`, and subdirectories, are ignored by the packer.
+
+If at any step an error occurs (invalid arguments, fails to deserialize, fails to read, write or create directories and so on) the program exits immediately with an error message on stderr and exit code 1.
+
+Otherwise, the program exits with exit code 0 and no message.
+
+## Build Steps
+
+Building the solution performs the following steps, in order:
++ The reader/writer library is compiled for netstandard 2.0, since the main library loads it at runtime.
++ The packer is compiled. It references the reader/writer library and the data model.
++ Before the main library is compiled, the packer runs with two arguments: the directory of json contract files in the git repository, and the resource directory. The main library declares the packer as a build dependency that it doesn't reference, so that the packer is always compiled first. The packer runs each time the main library is compiled. If it exits with a code other than 0, the build fails and the message the packer wrote on stderr is reported as a build error.
++ The main library is compiled. Every `contracts.bin` file found in the resource directory and its subdirectories is included as an embedded resource, with the `%(RecursiveDir)%(Filename)%(Extension)` logical name relative to the resource directory, so that each resource name is the assembly name, the assembly version and `contracts.bin`, separated by `\` or `/` depending on the platform the catalog is built on, as described in the [Resources](#resources) section.
++ The package is created. It contains the main library and the reader/writer library, and depends on the `C-Sharp-V.DataModel` and `C-Sharp-V.DataModelExtensions` packages (their `-Debug` variants for the debug package). It doesn't contain the packer. The Debug configuration produces the debug package, with the `-Debug` suffix (see the [Architecture](#architecture) section), and the Release configuration produces the regular package.
+
+[data-model-spec]: https://github.com/C-Sharp-V/DataModel/blob/master/Doc/DataModel-Specification.md
+[code-contract-format-spec]: https://github.com/C-Sharp-V/AdptCommand/blob/master/Doc/CSharpV-ADPT-CommandLine-Specifications.md#code-contract-file-format

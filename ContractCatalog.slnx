@@ -1,0 +1,23 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="ContractCatalog/ContractCatalog.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Packer/Packer.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="ReaderWriter/ReaderWriter.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Test/ContractCatalog.Test/ContractCatalog.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Test/Packer.Test/Packer.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Test/ReaderWriter.Test/ReaderWriter.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
+</Solution>
