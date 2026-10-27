@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFrameworks>netstandard2.0</TargetFrameworks>
@@ -83,7 +83,31 @@
 
     <ItemGroup>
         <ProjectReference Include="..\ReaderWriter\ReaderWriter.csproj" />
+        <!-- The packer only has to be built first: it is run before compiling, and is neither referenced nor published. -->
+        <ProjectReference Include="..\Packer\Packer.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" SetTargetFramework="TargetFramework=net10.0" />
     </ItemGroup>
+
+    <PropertyGroup>
+        <ContractSourceDirectory>$(MSBuildProjectDirectory)\Contracts</ContractSourceDirectory>
+        <PackedContractDirectory>$(MSBuildProjectDirectory)\Resources\PackedContracts</PackedContractDirectory>
+        <DotnetHostPath>$(DOTNET_HOST_PATH)</DotnetHostPath>
+        <DotnetHostPath Condition="'$(DotnetHostPath)'==''">dotnet</DotnetHostPath>
+    </PropertyGroup>
+
+    <!-- Runs once the packer is built, and before embedded resources get their target paths. Design-time builds of the IDE don't run the packer. -->
+    <Target Name="PackContracts" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)'!='true'">
+        <MSBuild Projects="..\Packer\Packer.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);Platform=$(Platform);TargetFramework=net10.0">
+            <Output TaskParameter="TargetOutputs" PropertyName="PackerPath" />
+        </MSBuild>
+
+        <Exec Command="&quot;$(DotnetHostPath)&quot; &quot;$(PackerPath)&quot; &quot;$(ContractSourceDirectory)&quot; &quot;$(PackedContractDirectory)&quot;" LogStandardErrorAsError="true" />
+
+        <!-- The resource files are created by the packer during the build, so they are added here rather than when the project is evaluated. -->
+        <ItemGroup>
+            <PackedContract Include="$(PackedContractDirectory)\**\contracts.bin" />
+            <EmbeddedResource Include="@(PackedContract)" LogicalName="%(PackedContract.RecursiveDir)%(PackedContract.Filename)%(PackedContract.Extension)" />
+        </ItemGroup>
+    </Target>
 
     <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SolutionDir)'!='*Undefined*'">
         <ItemGroup>

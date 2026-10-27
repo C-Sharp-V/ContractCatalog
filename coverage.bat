@@ -4,10 +4,14 @@ setlocal
 
 call "%~dp0..\..\Certification\set_tokens.bat"
 
+set PROJECTNAME=ContractCatalog
 set TOKEN=%CSHARPV_CONTRACTCATALOG_CODECOV_TOKEN%
+set TESTPROJECTNAME=%PROJECTNAME%.Test
 set PLATFORM=x64
 set CONFIGURATION=Debug
 set FRAMEWORK=net10.0
+set RESULTFILENAME=Coverage-%PROJECTNAME%.xml
+set RESULTFILEPATH="%~dp0Test\%TESTPROJECTNAME%\bin\%PLATFORM%\%CONFIGURATION%\%FRAMEWORK%\%RESULTFILENAME%"
 
 set REPORTGENERATOR_VERSION=5.4.1
 set REPORTGENERATOR=ReportGenerator.%REPORTGENERATOR_VERSION%
@@ -21,36 +25,6 @@ if not exist %REPORTGENERATOR_EXE% goto error_console2
 
 if exist ".\Test\%TESTPROJECTNAME%\publish" rd /S /Q ".\Test\%TESTPROJECTNAME%\publish"
 
-rem Packer
-
-set PROJECTNAME=Packer
-set TESTPROJECTNAME=%PROJECTNAME%.Test
-set RESULTFILENAME=Coverage-%PROJECTNAME%.xml
-set RESULTFILEPATH="%~dp0Test\%TESTPROJECTNAME%\bin\%PLATFORM%\%CONFIGURATION%\%FRAMEWORK%\%RESULTFILENAME%"
-
-dotnet build ./Test/%TESTPROJECTNAME% /p:Platform=%PLATFORM% -c %CONFIGURATION% -f %FRAMEWORK%
-
-if exist .\Test\%TESTPROJECTNAME%\*.log del .\Test\%TESTPROJECTNAME%\*.log
-if exist %RESULTFILEPATH% del %RESULTFILEPATH%
-
-dotnet test --project Test\Packer.Test\Packer.Test.csproj --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
-
-if not exist %RESULTFILEPATH% goto end
-%REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.ContractCatalog.%PROJECTNAME%;+CSharpV.ContractCatalog.%TESTPROJECTNAME%" "-filefilters:-*.g.cs"
-if exist .\CoverageReports\Summary.txt findstr /C:"coverage: " .\CoverageReports\Summary.txt
-
-dotnet stryker --test-project ".\Test\%TESTPROJECTNAME%\%TESTPROJECTNAME%.csproj" --config-file ".\Test\%TESTPROJECTNAME%\stryker-config.json" --configuration:%CONFIGURATION% --output ".\Test\%TESTPROJECTNAME%"
-if exist .\Test\%TESTPROJECTNAME%\.gitignore del .\Test\%TESTPROJECTNAME%\.gitignore
-
-goto end
-
-rem ContractCatalog
-
-set PROJECTNAME=ContractCatalog
-set TESTPROJECTNAME=%PROJECTNAME%.Test
-set RESULTFILENAME=Coverage-%PROJECTNAME%.xml
-set RESULTFILEPATH="%~dp0Test\%TESTPROJECTNAME%\bin\%PLATFORM%\%CONFIGURATION%\%FRAMEWORK%\%RESULTFILENAME%"
-
 dotnet build ./Test/%TESTPROJECTNAME% /p:Platform=%PLATFORM% -c %CONFIGURATION% -f %FRAMEWORK%
 
 if exist .\Test\%TESTPROJECTNAME%\*.log del .\Test\%TESTPROJECTNAME%\*.log
@@ -59,7 +33,7 @@ if exist %RESULTFILEPATH% del %RESULTFILEPATH%
 dotnet test --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
 
 if not exist %RESULTFILEPATH% goto end
-%REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.%PROJECTNAME%;+%TESTPROJECTNAME%" "-filefilters:-*.g.cs"
+%REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.%PROJECTNAME%;+CSharpV.ContractCatalog.ReaderWriter;;+CSharpV.ContractCatalog.Packer;+%TESTPROJECTNAME%" "-filefilters:-*.g.cs"
 if exist .\CoverageReports\Summary.txt findstr /C:"coverage: " .\CoverageReports\Summary.txt
 
 dotnet stryker --test-project ".\Test\%TESTPROJECTNAME%\%TESTPROJECTNAME%.csproj" --config-file ".\Test\%TESTPROJECTNAME%\stryker-config.json" --configuration:%CONFIGURATION% --output ".\Test\%TESTPROJECTNAME%"

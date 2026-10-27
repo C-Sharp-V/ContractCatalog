@@ -156,6 +156,8 @@ If `fullMethodName.IsValid` is `false` (which is the case for `FullMethodName.Em
 
 The `ResetAll` method is an internal method, visible only to the test projects, that cleans up all caches and clears errors. It leaves dictionaries that are built once and never change untouched. Its main use is to help testing the library, as a tear-down step. A test project should wait until all queries are completed before calling it.
 
+The resources are read from the `ResourceAssembly` property, an internal static `Assembly` visible only to the test projects, whose default value is the catalog assembly. A test project can replace it with an assembly of its own, such as a subclass of `Assembly` that provides resources created in memory, but only before the first query, since the list of resources is read once.
+
 ## Reader Writer
 
 This section is dedicated to the library that reads from and writes to binary files to serialize and deserialize `AssemblyContract` objects.
@@ -245,7 +247,7 @@ Otherwise, the program exits with exit code 0 and no message.
 Building the solution performs the following steps, in order:
 + The reader/writer library is compiled for netstandard 2.0, since the main library loads it at runtime.
 + The packer is compiled. It references the reader/writer library and the data model.
-+ Before the main library is compiled, the packer runs with two arguments: the directory of json contract files in the git repository, and the resource directory. The main library declares the packer as a build dependency that it doesn't reference, so that the packer is always compiled first. The packer runs each time the main library is compiled. If it exits with a code other than 0, the build fails and the message the packer wrote on stderr is reported as a build error.
++ Before the main library is compiled, the packer runs with two arguments: the directory of json contract files in the git repository, `Contracts` in the main library's project directory, and the resource directory, `Resources/PackedContracts` in the same project directory. The main library declares the packer as a build dependency that it doesn't reference, so that the packer is always compiled first. The packer runs each time the main library is compiled. If it exits with a code other than 0, the build fails and the message the packer wrote on stderr is reported as a build error.
 + The main library is compiled. Every `contracts.bin` file found in the resource directory and its subdirectories is included as an embedded resource, with the `%(RecursiveDir)%(Filename)%(Extension)` logical name relative to the resource directory, so that each resource name is the assembly name, the assembly version and `contracts.bin`, separated by `\` or `/` depending on the platform the catalog is built on, as described in the [Resources](#resources) section.
 + The package is created. It contains the main library and the reader/writer library, and depends on the `C-Sharp-V.DataModel` and `C-Sharp-V.DataModelExtensions` packages (their `-Debug` variants for the debug package). It doesn't contain the packer. The Debug configuration produces the debug package, with the `-Debug` suffix (see the [Architecture](#architecture) section), and the Release configuration produces the regular package.
 
