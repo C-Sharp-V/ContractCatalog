@@ -10,10 +10,16 @@ using NUnit.Framework;
 [TestFixture]
 internal class ContractCatalogTest
 {
+    // The tables built from the list of resources are rebuilt for each test, so that every test runs the code that builds them.
+    [SetUp]
+    public void SetUp()
+        => ContractCatalog.ResetResourceList();
+
     [TearDown]
     public void TearDown()
     {
-        ContractCatalog.ResetAll();
+        ContractCatalog.ResourceAssembly = Sample.ResourceAssembly;
+        ContractCatalog.ResetLoadedResources();
         Sample.ResourceAssembly.ResetOpenCounts();
     }
 
@@ -204,13 +210,13 @@ internal class ContractCatalogTest
     }
 
     [Test]
-    public void TestResetAll()
+    public void TestResetLoadedResources()
     {
         _ = ContractCatalog.TryGetMethodContract(Sample.CorruptName, Sample.OtherVersion, Sample.ParseSignature, out _);
         _ = ContractCatalog.TryGetMethodContract(Sample.MissingName, Sample.OtherVersion, Sample.ParseSignature, out _);
         _ = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, Sample.ParseSignature, out _);
 
-        ContractCatalog.ResetAll();
+        ContractCatalog.ResetLoadedResources();
 
         Exception? LastException = ContractCatalog.LastException;
         Exception? LastReadException = ContractCatalog.LastReadException;
@@ -222,6 +228,44 @@ internal class ContractCatalogTest
         Assert.That(LastReadException, Is.Null);
         Assert.That(Sample.ResourceAssembly.GetOpenCount(Sample.CorruptResourceName), Is.EqualTo(2));
         Assert.That(Sample.ResourceAssembly.GetOpenCount(Sample.RuntimeResourceName), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void TestResetResourceList()
+    {
+        bool IsFoundBeforeChange = ContractCatalog.TryGetAssemblyVersionList(Sample.OtherName, out _);
+        ContractCatalog.ResourceAssembly = Sample.OtherResourceAssembly;
+        bool IsFoundBeforeReset = ContractCatalog.TryGetAssemblyVersionList(Sample.OtherName, out _);
+
+        ContractCatalog.ResetResourceList();
+
+        bool IsFoundAfterReset = ContractCatalog.TryGetAssemblyVersionList(Sample.OtherName, out ImmutableArray<Version> OtherVersionList);
+        bool IsRuntimeFoundAfterReset = ContractCatalog.TryGetAssemblyVersionList(Sample.RuntimeName, out _);
+        bool IsMethodFoundAfterReset = ContractCatalog.TryGetMethodContract(Sample.OtherName, Sample.OtherVersion, Sample.OtherMethodSignature, out _);
+        Version[] Expected = [Sample.OtherVersion];
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsFoundBeforeChange, Is.False);
+        Assert.That(IsFoundBeforeReset, Is.False);
+        Assert.That(IsFoundAfterReset, Is.True);
+        Assert.That(OtherVersionList, Is.EqualTo(Expected));
+        Assert.That(IsRuntimeFoundAfterReset, Is.False);
+        Assert.That(IsMethodFoundAfterReset, Is.True);
+    }
+
+    [Test]
+    public void TestResetResourceListKeepsLoadedResources()
+    {
+        _ = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, Sample.ParseSignature, out MethodContract First);
+
+        ContractCatalog.ResetResourceList();
+
+        bool IsFound = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, Sample.ParseSignature, out MethodContract Second);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsFound, Is.True);
+        Assert.That(Second, Is.SameAs(First));
+        Assert.That(Sample.ResourceAssembly.GetOpenCount(Sample.RuntimeResourceName), Is.EqualTo(1));
     }
 
     [Test]
@@ -259,6 +303,23 @@ internal class ContractCatalogTest
                     Throws.ArgumentException.With.Message.StartsWith("The version must have four parts, each between 0 and 65535.").And.Property(nameof(ArgumentException.ParamName)).EqualTo("version"));
         Assert.That(() => ContractCatalog.TryGetMethodContract(Sample.RuntimeName, InvalidVersion, Parse, out _),
                     Throws.ArgumentException.With.Message.StartsWith("The version must have four parts, each between 0 and 65535.").And.Property(nameof(ArgumentException.ParamName)).EqualTo("version"));
+    }
+
+    [TestCase("1.2.3.4")]
+    [TestCase("65535.65535.65535.65535")]
+    public void TestMethodContractValidVersion(string version)
+    {
+        Version ValidVersion = Version.Parse(version);
+        FullMethodName Parse = new("System", "Int32", "Parse(System.String)");
+
+        bool IsFoundBySignature = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, ValidVersion, Sample.ParseSignature, out MethodContract ContractBySignature);
+        bool IsFoundByName = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, ValidVersion, Parse, out MethodContract ContractByName);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsFoundBySignature, Is.False);
+        Assert.That(ContractBySignature, Is.SameAs(MethodContract.Empty));
+        Assert.That(IsFoundByName, Is.False);
+        Assert.That(ContractByName, Is.SameAs(MethodContract.Empty));
     }
 
     [Test]

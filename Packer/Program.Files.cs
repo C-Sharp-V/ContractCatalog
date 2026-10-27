@@ -26,24 +26,23 @@ internal static partial class Program
             return false;
         }
 
-        return TryReadFile(ContractPath, error, out byte[] Content) &&
-               TryReadContract(ContractPath, Content, error, out AssemblyContract Contract) &&
+        ReadFile(ContractPath, error, out byte[] Content);
+
+        return TryReadContract(ContractPath, Content, error, out AssemblyContract Contract) &&
                TryCheckContract(ContractPath, versionPath, assemblyName, versionName, Contract, error) &&
                TryWriteResource(resourceVersionPath, Contract, error);
     }
 
-    private static bool TryReadFile(string path, TextWriter error, out byte[] content)
+    private static void ReadFile(string path, TextWriter error, out byte[] content)
     {
         try
         {
             content = File.ReadAllBytes(path);
-            return true;
         }
         catch (Exception args) when (args is not OutOfMemoryException)
         {
             error.WriteLine($"Unable to read the file '{path}': {args.Message}");
             content = [];
-            return false;
         }
     }
 
@@ -53,6 +52,8 @@ internal static partial class Program
 
         if (!ContractEnvelope.TryRead(content, out string FormatVersion, out byte[] ContractBytes))
         {
+            Debug.Assert(FormatVersion.Length == 0);
+
             error.WriteLine($"File '{path}' is not a valid code contract file.");
             return false;
         }

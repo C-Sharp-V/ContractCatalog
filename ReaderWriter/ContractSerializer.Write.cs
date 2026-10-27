@@ -141,7 +141,7 @@ internal static partial class ContractSerializer
         length += Bytes.Length;
     }
 
-    // Stryker disable once arithmetic : replacing >> with >>> creates an equivalent mutant. The two operators differ only in the bits shifted into the top of a negative value, and the cast to byte keeps only the low 8 bits, which are the same with either operator.
+    // Stryker disable once bitwise : replacing >> with >>> creates an equivalent mutant. The two operators differ only in the bits shifted into the top of a negative value, and the cast to byte keeps only the low 8 bits, which are the same with either operator.
     private static byte Shift(int value, int shift)
         => (byte)(value >> (shift * 8));
 }

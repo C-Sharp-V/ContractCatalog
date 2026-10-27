@@ -3,7 +3,7 @@ namespace CSharpV.Contracts.Catalog.Test;
 using System.Reflection;
 using NUnit.Framework;
 
-// The catalog reads the list of resources once per process, so the test resources are installed before any test runs.
+// The test resources are installed before any test runs, and the original assembly is restored at the end.
 [SetUpFixture]
 internal class CatalogSetUp
 {

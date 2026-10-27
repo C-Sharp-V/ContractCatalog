@@ -114,6 +114,9 @@
             <PackageLibFile Include="$(TargetDir)$(TargetName).dll" />
             <PackageLibFile Include="$(TargetDir)$(TargetName).xml" />
             <PackageLibFile Include="$(TargetDir)$(TargetName).pdb" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+            <!-- The reader is loaded by the catalog at runtime, so it is published alongside it. Its API is internal, so its documentation file is not. -->
+            <PackageLibFile Include="$(TargetDir)CSharpV.ContractCatalog.ReaderWriter.dll" />
+            <PackageLibFile Include="$(TargetDir)CSharpV.ContractCatalog.ReaderWriter.pdb" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         </ItemGroup>
 
         <Copy SourceFiles="@(PackageLibFile)" DestinationFolder="$(SolutionDir)nuget-debug\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />

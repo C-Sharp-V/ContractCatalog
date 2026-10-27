@@ -14,6 +14,8 @@ internal static class Sample
     public const string UnreadableName = "Unreadable";
     public const string MissingName = "Missing";
     public const string IgnoredName = "Ignored";
+    public const string OtherName = "Other";
+    public const string OtherMethodSignature = "Ns.Other.Method";
     public const string ParseSignature = "System.Int32.Parse(System.String)";
     public const string ToStringSignature = "System.Int32.ToString";
     public const string FirstDuplicateSignature = "Ns.First.Method";
@@ -35,6 +37,9 @@ internal static class Sample
     public static readonly MethodContract Inherited = new("ToString", new FullMethodName("System", "Object", "ToString"), [], [], [], NoThrow: false);
 
     public static readonly TestResourceAssembly ResourceAssembly = CreateResourceAssembly();
+
+    // An assembly with a single resource, unknown to ResourceAssembly, to check that the list of resources can be read again.
+    public static readonly TestResourceAssembly OtherResourceAssembly = CreateOtherResourceAssembly();
 
     // A null literal is reported by the analyzers, as dead code or as a null passed to a non-nullable parameter; a null of unknown origin is not.
     public static T CreateNull<T>()
@@ -75,6 +80,13 @@ internal static class Sample
         ];
 
         return new TestResourceAssembly(ResourceList);
+    }
+
+    private static TestResourceAssembly CreateOtherResourceAssembly()
+    {
+        byte[] Other = Serialize(CreateSingleMethodContract(OtherName, "Ns.Other"));
+
+        return new TestResourceAssembly([("Other/1.0.0.0/contracts.bin", () => new MemoryStream(Other))]);
     }
 
     // Reading a disposed stream throws, as an I/O error would.

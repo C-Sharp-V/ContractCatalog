@@ -31,7 +31,7 @@ public static partial class ContractCatalog
 
     /// <summary>
     /// Gets or sets the assembly whose embedded resources hold the contracts. The default is the catalog assembly.
-    /// A different assembly must be set before the first query, since the list of resources is read only once.
+    /// The list of resources is read from it once, at the first query or at the first query after <see cref="ResetResourceList"/>.
     /// </summary>
     internal static Assembly ResourceAssembly { get; set; } = typeof(ContractCatalog).Assembly;
 
@@ -100,13 +100,12 @@ public static partial class ContractCatalog
     }
 
     /// <summary>
-    /// Clears the contracts loaded, the resources that failed to load and the recorded exceptions.
-    /// The list of resources, read only once, is kept. No query must run during this call.
+    /// Clears the method tables of loaded resources, including those that failed to load, and the recorded exceptions.
+    /// The list of resources is kept: see <see cref="ResetResourceList"/>. No query must run during this call.
     /// </summary>
-    internal static void ResetAll()
+    internal static void ResetLoadedResources()
     {
         LoadedTable.Clear();
-        FailedTable.Clear();
         Volatile.Write(ref RecordedException, null);
         Volatile.Write(ref RecordedReadException, null);
     }

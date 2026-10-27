@@ -67,7 +67,7 @@ When looking up an assembly name, case-insensitive ordinal comparison is used.
 
 The contract catalog must expect all methods to be called concurrently, and keeps a global cache of loaded resources.
 
-Dictionaries built in the [Filling Dictionaries](#filling-dictionaries) section are built only once, even if the first queries are concurrent, for example with `Lazy<T>`.
+Dictionaries built in the [Filling Dictionaries](#filling-dictionaries) section are built only once, even if the first queries are concurrent, for example with `Lazy<T>`. Only the `ResetResourceList` test method causes them to be built again (see the [Reset Methods](#reset-methods) section).
 
 ### Unique ID
 
@@ -79,11 +79,9 @@ Before the first query of `TryGetAssemblyVersionList` or `TryGetMethodContract` 
 + A dictionary of `string` / `ImmutableArray<Version>` from the list of resources. Each resource name has the format assembly name / version / file name. The assembly name is converted to upper-case using the invariant culture and is used as a key in the dictionary, each version (valid by construction, since the packer only created valid version directories) is added to the corresponding list and the file name is ignored. This dictionary is used later by the `TryGetAssemblyVersionList` method.
 + A dictionary of `string` / `string` that associates the unique ID made from the assembly name and the version to the corresponding resource name.
 
-The class keeps a dictionary of loaded resources, that associates the unique ID of each resource loaded successfully with the method table of its `AssemblyContract` (see below). This dictionary is initially empty.
+The class keeps a dictionary of loaded resources, that associates the unique ID of each resource loaded with the method table of its `AssemblyContract` (see below). This dictionary is initially empty. A resource that failed to load is recorded in the same dictionary with an empty method table, so that it is not read again and queries for it find no method.
 
-The class also keeps a set of the unique IDs of resources that failed to load. This set is initially empty.
-
-These two collections are shared by all threads and support concurrent access, for instance by using `ConcurrentDictionary`. Adding the same unique ID to the set of failed loads from several threads is harmless.
+This dictionary is shared by all threads and supports concurrent access, for instance by using `ConcurrentDictionary`.
 
 Once an `AssemblyContract` is loaded from resources, its method table is built. The method table is a dictionary of `string` / `MethodContract` with an entry for each method of each type in each namespace:
 + The key is the full method signature `{Namespace}.{TypeName}.{Signature}`, built from the `Signature` member of the `TypeContract` object (the declaring type signature, which is `{Namespace}.{TypeName}`), a dot and the `Signature` member of the `MethodContract` object, as described in the [data model][data-model-spec]. This is the string the packer checks for uniqueness (see the [Packer](#packer) section), and the documentation comment ID of the method without its `M:` prefix.
@@ -119,13 +117,11 @@ Once a client has obtained the `assemblyVersionList` object, they are responsibl
 
 The method does the following:
 + Get the unique ID from `assemblyName` and `version` (see the [Unique ID](#unique-id) section).
-+ If the unique ID is in the set of resources that failed to load, return `false`.
-+ If the unique ID is a key in the dictionary of loaded resources, get the method table and look for the method signature (see below).
-+ Otherwise, look up the unique ID in the dictionary of resource names. If it is not found, add the ID to the set of failed loads and return `false`.
-+ Read the resource, using the resource name found, into a byte array, and load it with `ReadAssemblyContract`. If reading the resource or `ReadAssemblyContract` throws an exception, add the ID to the set of failed loads and return `false`. Only exceptions thrown by `ReadAssemblyContract` itself are stored in `LastReadException`; other exceptions are stored in `LastException`.
-+ Otherwise, build the method table of the `AssemblyContract` object and add it to the dictionary of loaded resources, as specified in the [Filling Dictionaries](#filling-dictionaries) section.
++ If the unique ID is a key in the dictionary of loaded resources, get its method table.
++ Otherwise, look up the unique ID in the dictionary of resource names, read the resource, using the resource name found, into a byte array, load it with `ReadAssemblyContract` and build the method table of the `AssemblyContract` object. If the unique ID is not found, or if reading the resource or `ReadAssemblyContract` throws an exception, the method table is empty. Only exceptions thrown by `ReadAssemblyContract` itself are stored in `LastReadException`; other exceptions are stored in `LastException`.
++ Add the method table to the dictionary of loaded resources, as specified in the [Filling Dictionaries](#filling-dictionaries) section.
 
-At this point either the method returned `false` or we have obtained the method table of the assembly.
+At this point we have obtained the method table of the assembly, which is empty if its resource could not be loaded.
 
 `fullMethodSignature` can be obtained from the Roslyn documentation comment ID for the method by skipping the `M:` prefix (if the prefix is not stripped, the method will return `false`).
 
@@ -152,11 +148,13 @@ It takes a `FullMethodName` object instead of a `fullMethodSignature` and otherw
 
 If `fullMethodName.IsValid` is `false` (which is the case for `FullMethodName.Empty`) the method throws `ArgumentException`.
 
-### ResetAll
+### Reset Methods
 
-The `ResetAll` method is an internal method, visible only to the test projects, that cleans up all caches and clears errors. It leaves dictionaries that are built once and never change untouched. Its main use is to help testing the library, as a tear-down step. A test project should wait until all queries are completed before calling it.
+Two internal methods, visible only to the test projects, reset the state of the catalog. Their main use is to help testing the library, as set-up or tear-down steps. A test project should wait until all queries are completed before calling them.
++ `ResetLoadedResources` clears the dictionary of loaded resources, including resources that failed to load, and clears errors. It leaves the dictionaries built from the list of resources untouched.
++ `ResetResourceList` discards the dictionaries built from the list of resources, so that the next query builds them again, as specified in the [Filling Dictionaries](#filling-dictionaries) section. It leaves the dictionary of loaded resources and errors untouched.
 
-The resources are read from the `ResourceAssembly` property, an internal static `Assembly` visible only to the test projects, whose default value is the catalog assembly. A test project can replace it with an assembly of its own, such as a subclass of `Assembly` that provides resources created in memory, but only before the first query, since the list of resources is read once.
+The resources are read from the `ResourceAssembly` property, an internal static `Assembly` visible only to the test projects, whose default value is the catalog assembly. A test project can replace it with an assembly of its own, such as a subclass of `Assembly` that provides resources created in memory. The list of resources is read from the new assembly at the first query, or at the first query after a call to `ResetResourceList`.
 
 ## Reader Writer
 

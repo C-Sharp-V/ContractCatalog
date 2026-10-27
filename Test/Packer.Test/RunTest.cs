@@ -283,6 +283,7 @@ internal class RunTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
         Assert.That(ErrorText, Does.StartWith($"File '{ContractPath}' cannot be deserialized: "));
+        Assert.That(ErrorText, Does.Not.Contain($"File '{ContractPath}' has the assembly name ''"));
     }
 
     [TestCase("Preconditions")]
@@ -389,19 +390,23 @@ internal class RunTest
         Assert.That(ErrorText, Does.StartWith($"Unable to write the file '{Folder.GetResourceFilePath(Sample.AssemblyName, Sample.VersionName)}': "));
     }
 
+    // In ordinal order, 'B' comes before 'a', while NTFS lists directories without regard to case, with 'a' first.
+    // So without the ordinal sort, the packer would pack the valid contract before failing on the other directory.
     [Test]
     public void TestFirstErrorStopsPacking()
     {
+        const string SecondName = "a.Second";
+
         using TestFolder Folder = new();
-        string FirstVersionPath = Folder.CreateSourceDirectory("A.First", Sample.VersionName);
-        _ = Folder.WriteContract(Sample.CreateContract("B.Second"));
+        _ = Folder.WriteContract(Sample.CreateContract(SecondName));
+        string FirstVersionPath = Folder.CreateSourceDirectory("B.First", Sample.VersionName);
 
         int Code = Sample.Run(Folder, out string ErrorText);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
         Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"Version directory '{FirstVersionPath}' has no contracts.json file.")));
-        Assert.That(Directory.Exists(Path.Combine(Folder.ResourcePath, "B.Second")), Is.False);
+        Assert.That(Directory.Exists(Path.Combine(Folder.ResourcePath, SecondName)), Is.False);
     }
 
     private static AssemblyContract ReadResource(TestFolder folder, AssemblyContract contract)
