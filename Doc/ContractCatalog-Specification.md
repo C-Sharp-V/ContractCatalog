@@ -222,9 +222,8 @@ Before starting to enumerate, the tool cleans up the destination directory by re
 
 The tool enumerates directories and subdirectories in the first path, and for each of them:
 + Looks for a file called `contracts.json`.
-+ Deserializes the file using the `System.Text.Json` deserializer, as an envelope around an `AssemblyContract` object. Deserialization uses the rules found in the [Code Contract File Format][code-contract-format-spec] specification.
++ Deserializes the file using the `System.Text.Json` deserializer, as an envelope around an `AssemblyContract` object. Deserialization uses the rules found in the [Code Contract File Format][code-contract-format-spec] specification. The deserializer rejects a string that is not valid UTF-16, such as one with a lone surrogate, so all strings of the `AssemblyContract` object are valid UTF-16 and are written to the resource file unchanged.
 + Checks that `FormatVersion` is 1.0 in the envelope and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
-+ Checks that all strings are valid UTF-16 with no lone surrogates.
 + Checks that all enum values are valid values as defined by their type.
 + Checks that the version directory name is a valid version in canonical form.
 + Checks that `Name` and `Version` members of the `AssemblyContract` match their respective directory names.

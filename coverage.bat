@@ -21,9 +21,9 @@ if not exist %REPORTGENERATOR_EXE% goto error_console2
 
 if exist ".\Test\%TESTPROJECTNAME%\publish" rd /S /Q ".\Test\%TESTPROJECTNAME%\publish"
 
-rem ReaderWriter
+rem Packer
 
-set PROJECTNAME=ReaderWriter
+set PROJECTNAME=Packer
 set TESTPROJECTNAME=%PROJECTNAME%.Test
 set RESULTFILENAME=Coverage-%PROJECTNAME%.xml
 set RESULTFILEPATH="%~dp0Test\%TESTPROJECTNAME%\bin\%PLATFORM%\%CONFIGURATION%\%FRAMEWORK%\%RESULTFILENAME%"
@@ -33,7 +33,7 @@ dotnet build ./Test/%TESTPROJECTNAME% /p:Platform=%PLATFORM% -c %CONFIGURATION% 
 if exist .\Test\%TESTPROJECTNAME%\*.log del .\Test\%TESTPROJECTNAME%\*.log
 if exist %RESULTFILEPATH% del %RESULTFILEPATH%
 
-dotnet test --project Test\ReaderWriter.Test\ReaderWriter.Test.csproj --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
+dotnet test --project Test\Packer.Test\Packer.Test.csproj --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
 
 if not exist %RESULTFILEPATH% goto end
 %REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.ContractCatalog.%PROJECTNAME%;+CSharpV.ContractCatalog.%TESTPROJECTNAME%" "-filefilters:-*.g.cs"

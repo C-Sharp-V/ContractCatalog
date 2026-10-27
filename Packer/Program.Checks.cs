@@ -1,0 +1,122 @@
+namespace CSharpV.Contracts.Catalog.Packer;
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using CSharpV.Models;
+
+/// <content>
+/// Contains the checks made on a code contract before it is written.
+/// </content>
+internal static partial class Program
+{
+    /// <summary>
+    /// The largest value of each part of an assembly version, stored as a 16-bit value in assembly metadata.
+    /// </summary>
+    internal const int MaxVersionPart = 65535;
+
+    /// <summary>
+    /// Checks whether a directory name is a valid assembly version, with four parts, in canonical form.
+    /// </summary>
+    /// <param name="name">The directory name to check.</param>
+    /// <returns><see langword="true"/> if <paramref name="name"/> is identical to the string that <see cref="Version.ToString()"/> returns for the version it represents, with each of the four parts at most <see cref="MaxVersionPart"/>; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    internal static bool IsCanonicalVersion(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return Version.TryParse(name, out Version? Parsed) &&
+               Parsed.Build >= 0 &&
+               Parsed.Revision >= 0 &&
+               Parsed.Major <= MaxVersionPart &&
+               Parsed.Minor <= MaxVersionPart &&
+               Parsed.Build <= MaxVersionPart &&
+               Parsed.Revision <= MaxVersionPart &&
+               string.Equals(Parsed.ToString(), name, StringComparison.Ordinal);
+    }
+
+    private static bool TryCheckContract(string path, string versionPath, string assemblyName, string versionName, AssemblyContract contract, TextWriter error)
+    {
+        if (!TryCheckConditionSources(path, contract, error))
+            return false;
+
+        if (!IsCanonicalVersion(versionName))
+        {
+            error.WriteLine($"Version directory '{versionPath}' is not a valid version in canonical form.");
+            return false;
+        }
+
+        return TryCheckNameAndVersion(path, assemblyName, versionName, contract, error) &&
+               TryCheckUniqueSignatures(path, contract, error);
+    }
+
+    private static bool TryCheckConditionSources(string path, AssemblyContract contract, TextWriter error)
+    {
+        foreach (ConditionSource Source in GetConditionSources(contract))
+            if (!Enum.IsDefined(Source))
+            {
+                error.WriteLine($"File '{path}' contains the invalid condition source '{(int)Source}'.");
+                return false;
+            }
+
+        return true;
+    }
+
+    private static bool TryCheckNameAndVersion(string path, string assemblyName, string versionName, AssemblyContract contract, TextWriter error)
+    {
+        if (!string.Equals(contract.Name, assemblyName, StringComparison.Ordinal))
+        {
+            error.WriteLine($"File '{path}' has the assembly name '{contract.Name}', which doesn't match its directory '{assemblyName}'.");
+            return false;
+        }
+
+        if (!string.Equals(contract.Version, versionName, StringComparison.Ordinal))
+        {
+            error.WriteLine($"File '{path}' has the assembly version '{contract.Version}', which doesn't match its directory '{versionName}'.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryCheckUniqueSignatures(string path, AssemblyContract contract, TextWriter error)
+    {
+        HashSet<string> SignatureSet = new(StringComparer.Ordinal);
+
+        foreach (string Signature in GetFullMethodSignatures(contract))
+            if (!SignatureSet.Add(Signature))
+            {
+                error.WriteLine($"File '{path}' contains the method '{Signature}' more than once.");
+                return false;
+            }
+
+        return true;
+    }
+
+    private static IEnumerable<TypeContract> GetTypes(AssemblyContract contract)
+    {
+        foreach (NamespaceContract Namespace in contract.Namespaces)
+            foreach (TypeContract Type in Namespace.Types)
+                yield return Type;
+    }
+
+    private static IEnumerable<string> GetFullMethodSignatures(AssemblyContract contract)
+    {
+        foreach (TypeContract Type in GetTypes(contract))
+            foreach (MethodContract Method in Type.Methods)
+                yield return $"{Type.Signature}.{Method.Signature}";
+    }
+
+    private static IEnumerable<ConditionSource> GetConditionSources(AssemblyContract contract)
+    {
+        foreach (TypeContract Type in GetTypes(contract))
+            foreach (MethodContract Method in Type.Methods)
+            {
+                foreach (Precondition Item in Method.Preconditions)
+                    yield return Item.Source;
+
+                foreach (Postcondition Item in Method.Postconditions)
+                    yield return Item.Source;
+            }
+    }
+}
