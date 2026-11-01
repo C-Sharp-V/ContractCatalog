@@ -1,0 +1,116 @@
+{
+  "FormatVersion": "1.0",
+  "Contract": {
+    "Hash": "",
+    "Name": "fake0123456789",
+    "Version": "1.0.0.0",
+    "Namespaces": [
+      {
+        "Namespace": "Fake0123456789",
+        "Types": [
+          {
+            "Signature": "Fake0123456789.Target",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "NoThrow": true,
+                "Signature": "Run",
+                "Preconditions": [],
+                "Postconditions": [],
+                "Exceptions": []
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.Inheriting",
+            "Methods": [
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Target", "Signature": "Run" },
+                "NoThrow": false,
+                "Signature": "Run",
+                "Preconditions": [],
+                "Postconditions": [],
+                "Exceptions": []
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.Cycle",
+            "Methods": [
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Cycle", "Signature": "Second" },
+                "NoThrow": false,
+                "Signature": "First",
+                "Preconditions": [],
+                "Postconditions": [],
+                "Exceptions": []
+              },
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Cycle", "Signature": "First" },
+                "NoThrow": false,
+                "Signature": "Second",
+                "Preconditions": [],
+                "Postconditions": [],
+                "Exceptions": []
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.Throwing",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "NoThrow": true,
+                "Signature": "Run(System.Int32)",
+                "Preconditions": [
+                  {
+                    "Source": "Declared",
+                    "Condition": "value > 0",
+                    "Exception": { "Namespace": "Fake0123456789", "TypeName": "MissingException" },
+                    "Description": "<paramref name=\"value\" /> is not positive."
+                  }
+                ],
+                "Postconditions": [],
+                "Exceptions": []
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.ITwo",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "NoThrow": true,
+                "Signature": "Second",
+                "Preconditions": [],
+                "Postconditions": [],
+                "Exceptions": []
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.Implementer",
+            "Methods": [
+              {
+                "InheritDoc": {},
+                "NoThrow": false,
+                "Signature": "Second",
+                "Preconditions": [],
+                "Postconditions": [],
+                "Exceptions": []
+              },
+              {
+                "InheritDoc": {},
+                "NoThrow": false,
+                "Signature": "Other",
+                "Preconditions": [],
+                "Postconditions": [],
+                "Exceptions": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
