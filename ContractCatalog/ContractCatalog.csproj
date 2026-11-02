@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.ContractCatalog</AssemblyName>
         <RootNamespace>CSharpV.Contracts.Catalog</RootNamespace>
-        <Version>1.0.2</Version>
+        <Version>1.0.3</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V Contracts Catalog</Title>
         <Description>A catalog of all contracts available to C#V components.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>1.0.2.3</AssemblyVersion>
-        <FileVersion>1.0.2.3</FileVersion>
+        <AssemblyVersion>1.0.3.4</AssemblyVersion>
+        <FileVersion>1.0.3.4</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -77,8 +77,8 @@
     <ItemGroup>
         <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="2.1.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <PackageReference Include="C-Sharp-V.DataModel" Version="2.1.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="2.1.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="2.1.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="3.0.2" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="3.0.2" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
     <ItemGroup>
