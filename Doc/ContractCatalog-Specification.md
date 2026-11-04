@@ -20,6 +20,7 @@ This assembly references the data model assembly as an ordinary package, which i
 
 The catalog contains:
 + Contracts for all supported assemblies, stored as binary data in embedded resources.
++ Query methods that enable a client to enumerate the assemblies of the catalog, and the namespaces, types and methods of each assembly version.
 + Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 2.0.
 
 The catalog relies on a custom reader to get the contract from resources and create the `MethodContract` object.
@@ -61,7 +62,9 @@ Queries don't throw exceptions (after validating arguments) unless it is `OutOfM
 
 An analyzer using the contract catalog is expected to report these exceptions as errors during the build phase.
 
-When looking up an assembly name, case-insensitive ordinal comparison is used.
+When looking up an assembly name, case-insensitive ordinal comparison is used. When looking up a namespace, a type name or a method signature, case-sensitive ordinal comparison is used.
+
+Lists of names returned by queries are sorted using ordinal comparison and don't contain duplicates, so that a client that generates files from them is deterministic.
 
 ### Thread safety
 
@@ -75,21 +78,42 @@ Each combination of assembly name and version has a unique ID, `{assemblyName-up
 
 ### Filling Dictionaries
 
-Before the first query of `TryGetAssemblyVersionList` or `TryGetMethodContract` the class fills two dictionaries:
+Before the first query the class fills two dictionaries and a list:
 + A dictionary of `string` / `ImmutableArray<Version>` from the list of resources. Each resource name has the format assembly name / version / file name. The assembly name is converted to upper-case using the invariant culture and is used as a key in the dictionary, each version (valid by construction, since the packer only created valid version directories) is added to the corresponding list and the file name is ignored. This dictionary is used later by the `TryGetAssemblyVersionList` method.
 + A dictionary of `string` / `string` that associates the unique ID made from the assembly name and the version to the corresponding resource name.
++ The list of assembly names, in their original casing, as they appear in resource names. Resources that are ignored as specified in the [Resources](#resources) section don't contribute a name. If two names differ only by case, which the packer prevents, the first one in the list of resources is kept. The list is sorted using ordinal comparison. This list is the value of the `AssemblyNameList` property.
 
-The class keeps a dictionary of loaded resources, that associates the unique ID of each resource loaded with the method table of its `AssemblyContract` (see below). This dictionary is initially empty. A resource that failed to load is recorded in the same dictionary with an empty method table, so that it is not read again and queries for it find no method.
+The class keeps a dictionary of loaded resources, that associates the unique ID of each resource loaded with the tables of its `AssemblyContract` (see below). This dictionary is initially empty. A resource that is not found or failed to load is recorded in the same dictionary with empty tables and marked as not loaded, so that it is not read again and queries for it find no method, namespace or type.
 
 This dictionary is shared by all threads and supports concurrent access, for instance by using `ConcurrentDictionary`.
 
-Once an `AssemblyContract` is loaded from resources, its method table is built. The method table is a dictionary of `string` / `MethodContract` with an entry for each method of each type in each namespace:
+Once an `AssemblyContract` is loaded from resources, its tables are built.
+
+The method table is a dictionary of `string` / `MethodContract` with an entry for each method of each type in each namespace:
 + The key is the full method signature `{Namespace}.{TypeName}.{Signature}`, built from the `Signature` member of the `TypeContract` object (the declaring type signature, which is `{Namespace}.{TypeName}`), a dot and the `Signature` member of the `MethodContract` object, as described in the [data model][data-model-spec]. This is the string the packer checks for uniqueness (see the [Packer](#packer) section), and the documentation comment ID of the method without its `M:` prefix.
 + The value is the `MethodContract` object.
 
-Keys of the method table are compared using case-sensitive ordinal comparison.
+The namespace list contains the `Namespace` member of each `NamespaceContract` object.
 
-The method table is built completely before it is added to the dictionary of loaded resources, and is never modified afterward, so that a concurrent query never sees a partially filled table. If another thread has added a method table for the same unique ID in the meantime, that table is kept and used, and the new one is discarded.
+The namespace table is a dictionary with an entry for each namespace of the namespace list:
++ The key is the namespace.
++ The value is the list of type names of the namespace, and a dictionary that associates each type name of that list with the list of method signatures of the type.
+
+The type name of a `TypeContract` object is its `Signature` member without the `{Namespace}.` prefix, where `{Namespace}` is the `Namespace` member of the `NamespaceContract` object that contains it. The list of type names of a namespace contains the type names of the `TypeContract` objects of all `NamespaceContract` objects with that namespace. A `TypeContract` object whose `Signature` member doesn't start with `{Namespace}.` followed by at least one character, which the packer prevents, is not included in the namespace table, but its methods are included in the method table.
+
+The list of method signatures of a type contains the `Signature` member of each `MethodContract` object of all the `TypeContract` objects of the namespace with that type name.
+
+Keys of the method table and of the namespace table are compared using case-sensitive ordinal comparison. All lists are sorted using ordinal comparison and don't contain duplicates. A list can be empty: a `NamespaceContract` object can have no type, and a `TypeContract` object no method.
+
+The tables are built completely before they are added to the dictionary of loaded resources, and are never modified afterward, so that a concurrent query never sees a partially filled table. If another thread has added tables for the same unique ID in the meantime, these tables are kept and used, and the new ones are discarded.
+
+### Getting the Tables of an Assembly Version
+
+Queries that take an assembly name and a version get the tables of that assembly version as follows:
++ Get the unique ID from the assembly name and the version (see the [Unique ID](#unique-id) section).
++ If the unique ID is a key in the dictionary of loaded resources, get its tables.
++ Otherwise, look up the unique ID in the dictionary of resource names, read the resource, using the resource name found, into a byte array, load it with `ReadAssemblyContract` and build the tables of the `AssemblyContract` object. If the unique ID is not found, or if reading the resource or `ReadAssemblyContract` throws an exception, the tables are empty and marked as not loaded. Only exceptions thrown by `ReadAssemblyContract` itself are stored in `LastReadException`; other exceptions are stored in `LastException`.
++ Add the tables to the dictionary of loaded resources, as specified in the [Filling Dictionaries](#filling-dictionaries) section.
 
 ### TryGetAssemblyVersionList
 
@@ -115,13 +139,7 @@ Once a client has obtained the `assemblyVersionList` object, they are responsibl
 
 `version` must have all four parts filled, with each part between 0 and 65535. If the parameter is not valid, the method throws `ArgumentException`.
 
-The method does the following:
-+ Get the unique ID from `assemblyName` and `version` (see the [Unique ID](#unique-id) section).
-+ If the unique ID is a key in the dictionary of loaded resources, get its method table.
-+ Otherwise, look up the unique ID in the dictionary of resource names, read the resource, using the resource name found, into a byte array, load it with `ReadAssemblyContract` and build the method table of the `AssemblyContract` object. If the unique ID is not found, or if reading the resource or `ReadAssemblyContract` throws an exception, the method table is empty. Only exceptions thrown by `ReadAssemblyContract` itself are stored in `LastReadException`; other exceptions are stored in `LastException`.
-+ Add the method table to the dictionary of loaded resources, as specified in the [Filling Dictionaries](#filling-dictionaries) section.
-
-At this point we have obtained the method table of the assembly, which is empty if its resource could not be loaded.
+The method gets the tables of the assembly version as specified in the [Getting the Tables of an Assembly Version](#getting-the-tables-of-an-assembly-version) section. At this point we have obtained the method table of the assembly, which is empty if its resource could not be loaded.
 
 `fullMethodSignature` can be obtained from the Roslyn documentation comment ID for the method by skipping the `M:` prefix (if the prefix is not stripped, the method will return `false`).
 
@@ -147,6 +165,60 @@ To help clients follow the chain of inherited method documentation the following
 It takes a `FullMethodName` object instead of a `fullMethodSignature` and otherwise performs identically, the key in the method table being `{Namespace}.{TypeName}.{Signature}` built from the members of `fullMethodName`. Given a `fullMethodName` the client must determine which assembly and which version to use, with a call to `TryGetAssemblyVersionList` for that assembly.
 
 If `fullMethodName.IsValid` is `false` (which is the case for `FullMethodName.Empty`) the method throws `ArgumentException`.
+
+### Enumeration
+
+The following members let a client enumerate the content of the catalog, for example to list the methods that have a contract and then get the contract of each of them with `TryGetMethodContract`. A client starts with `AssemblyNameList`, gets the versions of each assembly with `TryGetAssemblyVersionList`, then, for an assembly version, calls `TryGetNamespaceList`, `TryGetTypeNameList` for each namespace and `TryGetMethodSignatureList` for each type.
+
+These members return names only. `TryGetMethodContract` remains the only way to get a contract.
+
+#### AssemblyNameList
+
+`ImmutableArray<string> AssemblyNameList { get; }`
+
+This static property returns the list of assembly names built from the list of resources, as specified in the [Filling Dictionaries](#filling-dictionaries) section. It is built at the first query and then doesn't change, except after a call to the `ResetResourceList` test method (see the [Reset Methods](#reset-methods) section). Getting it doesn't load any resource. The list is empty if the catalog has no resource.
+
+For each name of the list, `TryGetAssemblyVersionList` returns `true`.
+
+#### TryGetNamespaceList
+
+`bool TryGetNamespaceList(string assemblyName, Version version, out ImmutableArray<string> namespaceList)`
+
+`assemblyName` and `version` are validated as for `TryGetMethodContract`, and the method throws `ArgumentException` under the same conditions.
+
+The method gets the tables of the assembly version as specified in the [Getting the Tables of an Assembly Version](#getting-the-tables-of-an-assembly-version) section.
+
+If the tables are marked as not loaded, the method returns `false` and an empty list.
+
+Otherwise, the method returns `true` and sets `namespaceList` to the namespace list of the assembly version. This list is empty if the `AssemblyContract` object has no namespace.
+
+#### TryGetTypeNameList
+
+`bool TryGetTypeNameList(string assemblyName, Version version, string namespaceQualifiedName, out ImmutableArray<string> typeNameList)`
+
+`assemblyName` and `version` are validated as for `TryGetMethodContract`. `namespaceQualifiedName` must not be empty. If an argument is not valid, the method throws `ArgumentException`.
+
+The method gets the tables of the assembly version as specified in the [Getting the Tables of an Assembly Version](#getting-the-tables-of-an-assembly-version) section, then looks up `namespaceQualifiedName` in the namespace table.
+
+If the namespace cannot be found, which is always the case if the tables are marked as not loaded, the method returns `false` and an empty list.
+
+Otherwise, the method returns `true` and sets `typeNameList` to the list of type names of the namespace. This list can be empty.
+
+Note: as specified in the [data model][data-model-spec], containing types that come before the first generic one are represented as part of the namespace. For instance, the type nested in a non-generic type `Ns.Outer` is listed in the `Ns.Outer` namespace.
+
+#### TryGetMethodSignatureList
+
+`bool TryGetMethodSignatureList(string assemblyName, Version version, string namespaceQualifiedName, string typeName, out ImmutableArray<string> methodSignatureList)`
+
+`assemblyName` and `version` are validated as for `TryGetMethodContract`. `namespaceQualifiedName` and `typeName` must not be empty. If an argument is not valid, the method throws `ArgumentException`.
+
+The method gets the tables of the assembly version as specified in the [Getting the Tables of an Assembly Version](#getting-the-tables-of-an-assembly-version) section, then looks up `namespaceQualifiedName` in the namespace table, and `typeName` in the dictionary of type names of that namespace. The namespace and the type name are looked up separately, so that a type is found only in its own namespace even if `{namespaceQualifiedName}.{typeName}` is the same string for another combination of namespace and type name.
+
+If the namespace or the type name cannot be found, the method returns `false` and an empty list.
+
+Otherwise, the method returns `true` and sets `methodSignatureList` to the list of method signatures of the type. This list can be empty.
+
+For each signature `{Signature}` of the list, `TryGetMethodContract` returns `true` when called with the same assembly name and version, and the full method signature `{namespaceQualifiedName}.{typeName}.{Signature}`. The catalog doesn't check the format of the names it lists: a client that calls the overload of `TryGetMethodContract` that takes a `FullMethodName` object must be prepared for an `ArgumentException` if the name is not valid, or use the overload that takes a full method signature.
 
 ### Reset Methods
 
@@ -227,6 +299,8 @@ The tool enumerates directories and subdirectories in the first path, and for ea
 + Checks that all enum values are valid values as defined by their type.
 + Checks that the version directory name is a valid version in canonical form.
 + Checks that `Name` and `Version` members of the `AssemblyContract` match their respective directory names.
++ Checks that the `Namespace` member of each `NamespaceContract` object is unique within their assembly.
++ Checks that the `Signature` member of each `TypeContract` object starts with the `Namespace` member of the `NamespaceContract` object that contains it, followed by a dot and at least one character, and is unique within their assembly.
 + Checks that for all methods the full signature `{Namespace}.{TypeName}.{Signature}` is unique within their assembly.
 + Creates the corresponding subdirectory in resources if the directory doesn't already exist.
 + Creates a file called `contracts.bin` in the directory created at the previous step.

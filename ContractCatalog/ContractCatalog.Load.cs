@@ -2,7 +2,6 @@ namespace CSharpV.Contracts.Catalog;
 
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.IO;
 using CSharpV.Models;
 
@@ -15,15 +14,13 @@ using CSharpV.Models;
 /// </remarks>
 public static partial class ContractCatalog
 {
-    private static readonly Dictionary<string, MethodContract> EmptyMethodTable = new(StringComparer.Ordinal);
-
-    // A method table is never modified once added, so that concurrent queries can read it without locking.
-    // A resource that failed to load has the empty table, so that it is not read again.
-    private static readonly ConcurrentDictionary<string, Dictionary<string, MethodContract>> LoadedTable = new(StringComparer.Ordinal);
+    // Tables are never modified once added, so that concurrent queries can read them without locking.
+    // A resource that is not found or failed to load has the empty tables, so that it is not read again.
+    private static readonly ConcurrentDictionary<string, LoadedAssembly> LoadedTable = new(StringComparer.Ordinal);
 
     private static bool TryFindMethodContract(string uniqueId, string fullMethodSignature, out MethodContract methodContract)
     {
-        if (GetMethodTable(uniqueId).TryGetValue(fullMethodSignature, out MethodContract? Found))
+        if (GetLoadedAssembly(uniqueId).MethodTable.TryGetValue(fullMethodSignature, out MethodContract? Found))
         {
             methodContract = Found;
             return true;
@@ -33,16 +30,16 @@ public static partial class ContractCatalog
         return false;
     }
 
-    // If several threads load the same resource at the same time, the first table added is kept and the others are discarded.
-    private static Dictionary<string, MethodContract> GetMethodTable(string uniqueId)
-        => LoadedTable.GetOrAdd(uniqueId, LoadMethodTable);
+    // If several threads load the same resource at the same time, the first tables added are kept and the others are discarded.
+    private static LoadedAssembly GetLoadedAssembly(string uniqueId)
+        => LoadedTable.GetOrAdd(uniqueId, LoadAssembly);
 
-    private static Dictionary<string, MethodContract> LoadMethodTable(string uniqueId)
+    private static LoadedAssembly LoadAssembly(string uniqueId)
         => ResourceNameTable.Value.TryGetValue(uniqueId, out string? ResourceName) &&
            TryReadResource(ResourceName, out byte[] Data) &&
            TryReadContract(Data, out AssemblyContract Contract)
-            ? CreateMethodTable(Contract)
-            : EmptyMethodTable;
+            ? CreateLoadedAssembly(Contract)
+            : LoadedAssembly.Empty;
 
     private static bool TryReadResource(string resourceName, out byte[] data)
     {
@@ -74,22 +71,7 @@ public static partial class ContractCatalog
         {
             RecordException(ref RecordedReadException, args);
             contract = AssemblyContract.Empty;
-
-            // Stryker disable once boolean : returning true creates an empty method table for the empty contract, which finds no method either, as the shared empty table does.
             return false;
         }
-    }
-
-    private static Dictionary<string, MethodContract> CreateMethodTable(AssemblyContract contract)
-    {
-        Dictionary<string, MethodContract> Table = new(StringComparer.Ordinal);
-
-        // The packer checks that full method signatures are unique within an assembly, so no entry is replaced.
-        foreach (NamespaceContract Namespace in contract.Namespaces)
-            foreach (TypeContract Type in Namespace.Types)
-                foreach (MethodContract Method in Type.Methods)
-                    Table[$"{Type.Signature}.{Method.Signature}"] = Method;
-
-        return Table;
     }
 }

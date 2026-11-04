@@ -355,13 +355,8 @@ internal class RunTest
     public void TestDuplicateMethod()
     {
         MethodContract Method = new("Parse(System.String)", InheritDoc: null, [], [], [], NoThrow: false);
-        TypeContract Type = new("System.Int32", [Method]);
-        AssemblyContract Contract = AssemblyContract.Empty with
-        {
-            Name = Sample.AssemblyName,
-            Version = Sample.VersionName,
-            Namespaces = [new NamespaceContract("System", [Type]), new NamespaceContract("System", [Type])],
-        };
+        TypeContract Type = new("System.Int32", [Method, Method]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [Type])]);
 
         using TestFolder Folder = new();
         string ContractPath = Folder.WriteContract(Contract);
@@ -371,6 +366,90 @@ internal class RunTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
         Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the method 'System.Int32.Parse(System.String)' more than once.")));
+    }
+
+    [Test]
+    public void TestDuplicateNamespace()
+    {
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", [])]),
+                                                           new NamespaceContract("System", [new TypeContract("System.Int64", [])])]);
+
+        using TestFolder Folder = new();
+        string ContractPath = Folder.WriteContract(Contract);
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the namespace 'System' more than once.")));
+    }
+
+    [Test]
+    public void TestDuplicateType()
+    {
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", []), new TypeContract("System.Int32", [])])]);
+
+        using TestFolder Folder = new();
+        string ContractPath = Folder.WriteContract(Contract);
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the type 'System.Int32' more than once.")));
+    }
+
+    // A type in a nested namespace is a duplicate of a type with the same signature in the outer namespace.
+    [Test]
+    public void TestDuplicateTypeInOtherNamespace()
+    {
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("Ns", [new TypeContract("Ns.Outer`1.Inner", [])]),
+                                                           new NamespaceContract("Ns.Outer`1", [new TypeContract("Ns.Outer`1.Inner", [])])]);
+
+        using TestFolder Folder = new();
+        string ContractPath = Folder.WriteContract(Contract);
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the type 'Ns.Outer`1.Inner' more than once.")));
+    }
+
+    [TestCase("System", "Other.Int32")]
+    [TestCase("System", "System")]
+    [TestCase("System", "System.")]
+    [TestCase("System", "SystemInt32")]
+    [TestCase("System", "system.Int32")]
+    [TestCase("System.Collections", "System.Int32")]
+    public void TestTypeNotInNamespace(string namespaceQualifiedName, string typeSignature)
+    {
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract(namespaceQualifiedName, [new TypeContract(typeSignature, [])])]);
+
+        using TestFolder Folder = new();
+        string ContractPath = Folder.WriteContract(Contract);
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the type '{typeSignature}', which is not in its namespace '{namespaceQualifiedName}'.")));
+    }
+
+    [Test]
+    public void TestTypesInNamespaces()
+    {
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("Ns", [new TypeContract("Ns.A", []), new TypeContract("Ns.Outer`1.Inner", [])]),
+                                                           new NamespaceContract("Ns.A", [new TypeContract("Ns.A.B", [])])]);
+
+        using TestFolder Folder = new();
+        _ = Folder.WriteContract(Contract);
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.SuccessExitCode));
+        Assert.That(ErrorText, Is.Empty);
     }
 
     [Test]

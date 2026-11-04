@@ -47,6 +47,8 @@ internal static partial class Program
         }
 
         return TryCheckNameAndVersion(path, assemblyName, versionName, contract, error) &&
+               TryCheckUniqueNamespaces(path, contract, error) &&
+               TryCheckTypeSignatures(path, contract, error) &&
                TryCheckUniqueSignatures(path, contract, error);
     }
 
@@ -77,6 +79,50 @@ internal static partial class Program
         }
 
         return true;
+    }
+
+    private static bool TryCheckUniqueNamespaces(string path, AssemblyContract contract, TextWriter error)
+    {
+        HashSet<string> NamespaceSet = new(StringComparer.Ordinal);
+
+        foreach (NamespaceContract Namespace in contract.Namespaces)
+            if (!NamespaceSet.Add(Namespace.Namespace))
+            {
+                error.WriteLine($"File '{path}' contains the namespace '{Namespace.Namespace}' more than once.");
+                return false;
+            }
+
+        return true;
+    }
+
+    private static bool TryCheckTypeSignatures(string path, AssemblyContract contract, TextWriter error)
+    {
+        HashSet<string> SignatureSet = new(StringComparer.Ordinal);
+
+        foreach (NamespaceContract Namespace in contract.Namespaces)
+            foreach (TypeContract Type in Namespace.Types)
+            {
+                if (!IsInNamespace(Type.Signature, Namespace.Namespace))
+                {
+                    error.WriteLine($"File '{path}' contains the type '{Type.Signature}', which is not in its namespace '{Namespace.Namespace}'.");
+                    return false;
+                }
+
+                if (!SignatureSet.Add(Type.Signature))
+                {
+                    error.WriteLine($"File '{path}' contains the type '{Type.Signature}' more than once.");
+                    return false;
+                }
+            }
+
+        return true;
+    }
+
+    private static bool IsInNamespace(string typeSignature, string namespaceQualifiedName)
+    {
+        string Prefix = $"{namespaceQualifiedName}.";
+
+        return typeSignature.Length > Prefix.Length && typeSignature.StartsWith(Prefix, StringComparison.Ordinal);
     }
 
     private static bool TryCheckUniqueSignatures(string path, AssemblyContract contract, TextWriter error)

@@ -16,6 +16,7 @@ public static partial class ContractCatalog
     // The fields are replaced only by ResetResourceList, when no query runs.
     private static Lazy<Dictionary<string, ImmutableArray<Version>>> VersionTable = new(CreateVersionTable);
     private static Lazy<Dictionary<string, string>> ResourceNameTable = new(CreateResourceNameTable);
+    private static Lazy<ImmutableArray<string>> LazyAssemblyNameList = new(CreateAssemblyNameList);
 
     /// <summary>
     /// Discards the tables built from the list of resources, so that the next query reads the list again from <see cref="ResourceAssembly"/>.
@@ -25,6 +26,7 @@ public static partial class ContractCatalog
     {
         VersionTable = new(CreateVersionTable);
         ResourceNameTable = new(CreateResourceNameTable);
+        LazyAssemblyNameList = new(CreateAssemblyNameList);
     }
 
     private static Dictionary<string, ImmutableArray<Version>> CreateVersionTable()
@@ -70,6 +72,23 @@ public static partial class ContractCatalog
         }
 
         return Table;
+    }
+
+    private static ImmutableArray<string> CreateAssemblyNameList()
+    {
+        HashSet<string> NameSet = new(StringComparer.OrdinalIgnoreCase);
+        List<string> NameList = [];
+
+        foreach (string ResourceName in ResourceAssembly.GetManifestResourceNames())
+        {
+            ParseResourceName(ResourceName, out string AssemblyName, out _);
+
+            // An ignored resource has the empty name. Of two names that differ only by case, the first one is kept.
+            if (AssemblyName.Length > 0 && NameSet.Add(AssemblyName))
+                NameList.Add(AssemblyName);
+        }
+
+        return ToSortedList(NameList);
     }
 
     private static void ParseResourceName(string resourceName, out string assemblyName, out Version version)

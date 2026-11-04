@@ -1,6 +1,7 @@
 namespace CSharpV.Contracts.Catalog.Packer.Test;
 
 using System;
+using System.Collections.Immutable;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -40,6 +41,9 @@ internal static class Sample
         errorText = Error.ToString();
         return Code;
     }
+
+    public static AssemblyContract CreateContract(ImmutableArray<NamespaceContract> namespaces)
+        => AssemblyContract.Empty with { Name = AssemblyName, Version = VersionName, Namespaces = namespaces };
 
     public static AssemblyContract CreateContract(string assemblyName = AssemblyName, string versionName = VersionName)
     {

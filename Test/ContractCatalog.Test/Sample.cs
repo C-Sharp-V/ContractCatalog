@@ -15,6 +15,10 @@ internal static class Sample
     public const string MissingName = "Missing";
     public const string IgnoredName = "Ignored";
     public const string OtherName = "Other";
+    public const string EnumerationName = "Enumeration";
+    public const string EmptyName = "empty";
+    public const string MismatchedSignature = "Other.Type.Hidden";
+    public const string EdgeSignature = "A..Edge";
     public const string OtherMethodSignature = "Ns.Other.Method";
     public const string ParseSignature = "System.Int32.Parse(System.String)";
     public const string ToStringSignature = "System.Int32.ToString";
@@ -23,6 +27,7 @@ internal static class Sample
     public const string RuntimeResourceName = "System.Runtime/10.0.0.0/contracts.bin";
     public const string CorruptResourceName = "Corrupt/1.0.0.0/contracts.bin";
     public const string MissingResourceName = "Missing/1.0.0.0/contracts.bin";
+    public const string EnumerationResourceName = "Enumeration/1.0.0.0/contracts.bin";
 
     public static readonly Version RuntimeVersion = new(10, 0, 0, 0);
     public static readonly Version OtherVersion = new(1, 0, 0, 0);
@@ -57,6 +62,8 @@ internal static class Sample
         byte[] FirstDuplicate = Serialize(CreateSingleMethodContract(DuplicateName, "Ns.First"));
         byte[] SecondDuplicate = Serialize(CreateSingleMethodContract("DUPLICATE", "Ns.Second"));
         byte[] Ignored = Serialize(CreateSingleMethodContract(IgnoredName, "Ns.Ignored"));
+        byte[] Enumeration = Serialize(CreateEnumerationContract());
+        byte[] Empty = Serialize(AssemblyContract.Empty with { Name = EmptyName, Version = "1.0.0.0" });
 
         List<(string Name, Func<Stream?> Open)> ResourceList =
         [
@@ -68,6 +75,8 @@ internal static class Sample
             (CorruptResourceName, () => new MemoryStream([1, 2, 3])),
             ("Unreadable/1.0.0.0/contracts.bin", OpenDisposedStream),
             (MissingResourceName, () => null),
+            (EnumerationResourceName, () => new MemoryStream(Enumeration)),
+            ("empty/1.0.0.0/contracts.bin", () => new MemoryStream(Empty)),
             ("Readme.txt", () => new MemoryStream(Ignored)),
             ("Ignored/contracts.bin", () => new MemoryStream(Ignored)),
             ("Ignored/1.0.0.0/Contracts.bin", () => new MemoryStream(Ignored)),
@@ -105,6 +114,25 @@ internal static class Sample
         MethodContract Method = new("Method", InheritDoc: null, [], [], [], NoThrow: true);
         return new AssemblyContract(string.Empty, assemblyName, "1.0.0.0", [new NamespaceContract("Ns", [new TypeContract(typeSignature, [Method])])]);
     }
+
+    // Namespaces and types are listed out of order and more than once, so that the lists must be sorted and merged.
+    // The type signatures 'Other.Type' and 'A.' are not in their namespace 'A', and are left out of the namespace table.
+    private static AssemblyContract CreateEnumerationContract()
+    {
+        NamespaceContract[] NamespaceList =
+        [
+            new("Zeta", [new TypeContract("Zeta.Beta", [CreateMethod("Second"), CreateMethod("First")]), new TypeContract("Zeta.alpha", [])]),
+            new("A.B", [new TypeContract("A.B.C", [CreateMethod("FromAB")])]),
+            new("A", [new TypeContract("A.B.C", [CreateMethod("FromA")]), new TypeContract("Other.Type", [CreateMethod("Hidden")]), new TypeContract("A.", [CreateMethod("Edge")])]),
+            new("Zeta", [new TypeContract("Zeta.Beta", [CreateMethod("First"), CreateMethod("Third")]), new TypeContract("Zeta.Alpha", [])]),
+            new("Empty.Ns", []),
+        ];
+
+        return new AssemblyContract(string.Empty, EnumerationName, "1.0.0.0", [.. NamespaceList]);
+    }
+
+    private static MethodContract CreateMethod(string signature)
+        => new(signature, InheritDoc: null, [], [], [], NoThrow: true);
 
     private static byte[] Serialize(AssemblyContract contract)
     {
