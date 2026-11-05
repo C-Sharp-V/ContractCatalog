@@ -12,7 +12,7 @@ internal static class ContractEnvelope
     /// <summary>
     /// The current, and only supported, version of the file format.
     /// </summary>
-    internal const string CurrentFormatVersion = "1.0";
+    internal const string CurrentFormatVersion = "2.0";
 
     /// <summary>
     /// Reads an envelope.

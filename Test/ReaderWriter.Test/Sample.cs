@@ -37,6 +37,19 @@ internal static class Sample
             .. Int32Bytes(1),
             .. StringBytes("Method"),];
 
+    // The bytes of an assembly contract up to the signature of its only property, in its only type and namespace, which has no method.
+    public static byte[] PropertyPrefixBytes()
+        => [.. StringBytes(string.Empty),
+            .. StringBytes(string.Empty),
+            .. StringBytes(string.Empty),
+            .. Int32Bytes(1),
+            .. StringBytes("Ns"),
+            .. Int32Bytes(1),
+            .. StringBytes("Ns.Type"),
+            .. Int32Bytes(0),
+            .. Int32Bytes(1),
+            .. StringBytes("Property"),];
+
     public static byte[] Write(AssemblyContract assemblyContract, out int length)
     {
         using MemoryStream Output = new();
@@ -49,15 +62,16 @@ internal static class Sample
         Precondition NotNull = new("value is not null", new FullTypeName("System", "ArgumentNullException"), "La valeur n'est pas nulle, é.", ConditionSource.Declared);
         Precondition NotEmpty = new("value.Length > 0", new FullTypeName("System", "ArgumentException"), string.Empty, ConditionSource.Inferred);
         Postcondition NotNegative = new("result >= 0", "Le résultat coûte 0 €.", ConditionSource.Manual);
-        MethodContract Parse = new("Parse(System.String)",
-                                   InheritDoc: null,
-                                   [NotNull, NotEmpty],
-                                   [NotNegative],
-                                   [new FullTypeName("System", "FormatException"), new FullTypeName("System", "OverflowException")],
-                                   NoThrow: false);
-        MethodContract Inherited = new("ToString", new FullMethodName("System", "Object", "ToString"), [], [], [], NoThrow: true);
-        TypeContract IntType = new("System.Int32", [Parse, Inherited]);
-        TypeContract SmileType = new("System.Smile😀", []);
+        MemberContract ParseContract = new([NotNull, NotEmpty],
+                                           [NotNegative],
+                                           [new FullTypeName("System", "FormatException"), new FullTypeName("System", "OverflowException")],
+                                           NoThrow: false);
+        MethodContract Parse = new("Parse(System.String)", InheritDoc: null, ParseContract);
+        MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty with { NoThrow = true });
+        PropertyContract Indexer = new("Item(System.Int32)", InheritDoc: null, new MemberContract([NotNull], [], [], NoThrow: true), SetterContract: null);
+        PropertyContract Name = new("Name", new FullMemberName("System", "Object", "Name"), GetterContract: null, MemberContract.Empty);
+        TypeContract IntType = new("System.Int32", [Parse, Inherited], [Indexer, Name]);
+        TypeContract SmileType = new("System.Smile😀", [], []);
 
         return new AssemblyContract("0123456789ABCDEF",
                                     "System.Runtime",

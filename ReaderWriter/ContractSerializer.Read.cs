@@ -65,40 +65,62 @@ internal static partial class ContractSerializer
     {
         string Signature = ReadString(data, ref position, nameof(TypeContract), nameof(TypeContract.Signature));
 
-        int Count = ReadCount(data, ref position, nameof(TypeContract), nameof(TypeContract.Methods));
+        int MethodCount = ReadCount(data, ref position, nameof(TypeContract), nameof(TypeContract.Methods));
         ImmutableArray<MethodContract>.Builder MethodList = ImmutableArray.CreateBuilder<MethodContract>();
-        for (int i = 0; i < Count; i++)
+        for (int i = 0; i < MethodCount; i++)
             MethodList.Add(ReadMethodContract(data, ref position));
 
-        return new TypeContract(Signature, MethodList.ToImmutable());
+        int PropertyCount = ReadCount(data, ref position, nameof(TypeContract), nameof(TypeContract.Properties));
+        ImmutableArray<PropertyContract>.Builder PropertyList = ImmutableArray.CreateBuilder<PropertyContract>();
+        for (int i = 0; i < PropertyCount; i++)
+            PropertyList.Add(ReadPropertyContract(data, ref position));
+
+        return new TypeContract(Signature, MethodList.ToImmutable(), PropertyList.ToImmutable());
     }
 
     private static MethodContract ReadMethodContract(byte[] data, ref int position)
     {
         string Signature = ReadString(data, ref position, nameof(MethodContract), nameof(MethodContract.Signature));
         bool HasInheritDoc = ReadHasValue(data, ref position, nameof(MethodContract), nameof(MethodContract.InheritDoc));
-        FullMethodName? InheritDoc = HasInheritDoc ? ReadFullMethodName(data, ref position) : null;
+        FullMemberName? InheritDoc = HasInheritDoc ? ReadFullMemberName(data, ref position) : null;
+        MemberContract Contract = ReadMemberContract(data, ref position);
 
-        int PreconditionCount = ReadCount(data, ref position, nameof(MethodContract), nameof(MethodContract.Preconditions));
+        return new MethodContract(Signature, InheritDoc, Contract);
+    }
+
+    private static PropertyContract ReadPropertyContract(byte[] data, ref int position)
+    {
+        string Signature = ReadString(data, ref position, nameof(PropertyContract), nameof(PropertyContract.Signature));
+        bool HasInheritDoc = ReadHasValue(data, ref position, nameof(PropertyContract), nameof(PropertyContract.InheritDoc));
+        FullMemberName? InheritDoc = HasInheritDoc ? ReadFullMemberName(data, ref position) : null;
+        bool HasGetterContract = ReadHasValue(data, ref position, nameof(PropertyContract), nameof(PropertyContract.GetterContract));
+        MemberContract? GetterContract = HasGetterContract ? ReadMemberContract(data, ref position) : null;
+        bool HasSetterContract = ReadHasValue(data, ref position, nameof(PropertyContract), nameof(PropertyContract.SetterContract));
+        MemberContract? SetterContract = HasSetterContract ? ReadMemberContract(data, ref position) : null;
+
+        return new PropertyContract(Signature, InheritDoc, GetterContract, SetterContract);
+    }
+
+    private static MemberContract ReadMemberContract(byte[] data, ref int position)
+    {
+        int PreconditionCount = ReadCount(data, ref position, nameof(MemberContract), nameof(MemberContract.Preconditions));
         ImmutableArray<Precondition>.Builder PreconditionList = ImmutableArray.CreateBuilder<Precondition>();
         for (int i = 0; i < PreconditionCount; i++)
             PreconditionList.Add(ReadPrecondition(data, ref position));
 
-        int PostconditionCount = ReadCount(data, ref position, nameof(MethodContract), nameof(MethodContract.Postconditions));
+        int PostconditionCount = ReadCount(data, ref position, nameof(MemberContract), nameof(MemberContract.Postconditions));
         ImmutableArray<Postcondition>.Builder PostconditionList = ImmutableArray.CreateBuilder<Postcondition>();
         for (int i = 0; i < PostconditionCount; i++)
             PostconditionList.Add(ReadPostcondition(data, ref position));
 
-        int ExceptionCount = ReadCount(data, ref position, nameof(MethodContract), nameof(MethodContract.Exceptions));
+        int ExceptionCount = ReadCount(data, ref position, nameof(MemberContract), nameof(MemberContract.Exceptions));
         ImmutableArray<FullTypeName>.Builder ExceptionList = ImmutableArray.CreateBuilder<FullTypeName>();
         for (int i = 0; i < ExceptionCount; i++)
             ExceptionList.Add(ReadFullTypeName(data, ref position));
 
-        bool NoThrow = ReadBoolean(data, ref position, nameof(MethodContract), nameof(MethodContract.NoThrow));
+        bool NoThrow = ReadBoolean(data, ref position, nameof(MemberContract), nameof(MemberContract.NoThrow));
 
-        return new MethodContract(Signature,
-                                  InheritDoc,
-                                  PreconditionList.ToImmutable(),
+        return new MemberContract(PreconditionList.ToImmutable(),
                                   PostconditionList.ToImmutable(),
                                   ExceptionList.ToImmutable(),
                                   NoThrow);
@@ -131,13 +153,13 @@ internal static partial class ContractSerializer
         return new FullTypeName(Namespace, TypeName);
     }
 
-    private static FullMethodName ReadFullMethodName(byte[] data, ref int position)
+    private static FullMemberName ReadFullMemberName(byte[] data, ref int position)
     {
-        string Namespace = ReadString(data, ref position, nameof(FullMethodName), nameof(FullMethodName.Namespace));
-        string TypeName = ReadString(data, ref position, nameof(FullMethodName), nameof(FullMethodName.TypeName));
-        string Signature = ReadString(data, ref position, nameof(FullMethodName), nameof(FullMethodName.Signature));
+        string Namespace = ReadString(data, ref position, nameof(FullMemberName), nameof(FullMemberName.Namespace));
+        string TypeName = ReadString(data, ref position, nameof(FullMemberName), nameof(FullMemberName.TypeName));
+        string Signature = ReadString(data, ref position, nameof(FullMemberName), nameof(FullMemberName.Signature));
 
-        return new FullMethodName(Namespace, TypeName, Signature);
+        return new FullMemberName(Namespace, TypeName, Signature);
     }
 
     private static bool ReadHasValue(byte[] data, ref int position, string typeName, string memberName)

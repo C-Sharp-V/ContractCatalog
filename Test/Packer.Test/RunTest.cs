@@ -286,13 +286,17 @@ internal class RunTest
         Assert.That(ErrorText, Does.Not.Contain($"File '{ContractPath}' has the assembly name ''"));
     }
 
-    [TestCase("Preconditions")]
-    [TestCase("Postconditions")]
-    public void TestInvalidConditionSource(string memberName)
+    [TestCase("Methods", "Contract", "Preconditions")]
+    [TestCase("Methods", "Contract", "Postconditions")]
+    [TestCase("Properties", "GetterContract", "Preconditions")]
+    [TestCase("Properties", "GetterContract", "Postconditions")]
+    [TestCase("Properties", "SetterContract", "Preconditions")]
+    [TestCase("Properties", "SetterContract", "Postconditions")]
+    public void TestInvalidConditionSource(string memberListName, string contractName, string conditionListName)
     {
         const string Source = "7";
 
-        string Contract = $$"""{"Namespaces":[{"Types":[{"Methods":[{"{{memberName}}":[{"Source":{{Source}}}]}]}]}]}""";
+        string Contract = $$$"""{"Namespaces":[{"Types":[{"{{{memberListName}}}":[{"{{{contractName}}}":{"{{{conditionListName}}}":[{"Source":{{{Source}}}}]}}]}]}]}""";
 
         using TestFolder Folder = new();
         string ContractPath = Folder.WriteEnvelope(Sample.AssemblyName, Sample.VersionName, Sample.Envelope(Contract));
@@ -354,8 +358,8 @@ internal class RunTest
     [Test]
     public void TestDuplicateMethod()
     {
-        MethodContract Method = new("Parse(System.String)", InheritDoc: null, [], [], [], NoThrow: false);
-        TypeContract Type = new("System.Int32", [Method, Method]);
+        MethodContract Method = new("Parse(System.String)", InheritDoc: null, MemberContract.Empty);
+        TypeContract Type = new("System.Int32", [Method, Method], []);
         AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [Type])]);
 
         using TestFolder Folder = new();
@@ -365,14 +369,49 @@ internal class RunTest
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
-        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the method 'System.Int32.Parse(System.String)' more than once.")));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the member 'System.Int32.Parse(System.String)' more than once.")));
+    }
+
+    [Test]
+    public void TestDuplicateProperty()
+    {
+        PropertyContract Property = new("Item(System.Int32)", InheritDoc: null, MemberContract.Empty, SetterContract: null);
+        TypeContract Type = new("System.String", [], [Property, Property]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [Type])]);
+
+        using TestFolder Folder = new();
+        string ContractPath = Folder.WriteContract(Contract);
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the member 'System.String.Item(System.Int32)' more than once.")));
+    }
+
+    [Test]
+    public void TestMethodAndPropertyWithSameSignature()
+    {
+        MethodContract Method = new("Length", InheritDoc: null, MemberContract.Empty);
+        PropertyContract Property = new("Length", InheritDoc: null, MemberContract.Empty, SetterContract: null);
+        TypeContract Type = new("System.String", [Method], [Property]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [Type])]);
+
+        using TestFolder Folder = new();
+        string ContractPath = Folder.WriteContract(Contract);
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the member 'System.String.Length' more than once.")));
     }
 
     [Test]
     public void TestDuplicateNamespace()
     {
-        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", [])]),
-                                                           new NamespaceContract("System", [new TypeContract("System.Int64", [])])]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", [], [])]),
+                                                           new NamespaceContract("System", [new TypeContract("System.Int64", [], [])])]);
 
         using TestFolder Folder = new();
         string ContractPath = Folder.WriteContract(Contract);
@@ -387,7 +426,7 @@ internal class RunTest
     [Test]
     public void TestDuplicateType()
     {
-        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", []), new TypeContract("System.Int32", [])])]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", [], []), new TypeContract("System.Int32", [], [])])]);
 
         using TestFolder Folder = new();
         string ContractPath = Folder.WriteContract(Contract);
@@ -403,8 +442,8 @@ internal class RunTest
     [Test]
     public void TestDuplicateTypeInOtherNamespace()
     {
-        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("Ns", [new TypeContract("Ns.Outer`1.Inner", [])]),
-                                                           new NamespaceContract("Ns.Outer`1", [new TypeContract("Ns.Outer`1.Inner", [])])]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("Ns", [new TypeContract("Ns.Outer`1.Inner", [], [])]),
+                                                           new NamespaceContract("Ns.Outer`1", [new TypeContract("Ns.Outer`1.Inner", [], [])])]);
 
         using TestFolder Folder = new();
         string ContractPath = Folder.WriteContract(Contract);
@@ -424,7 +463,7 @@ internal class RunTest
     [TestCase("System.Collections", "System.Int32")]
     public void TestTypeNotInNamespace(string namespaceQualifiedName, string typeSignature)
     {
-        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract(namespaceQualifiedName, [new TypeContract(typeSignature, [])])]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract(namespaceQualifiedName, [new TypeContract(typeSignature, [], [])])]);
 
         using TestFolder Folder = new();
         string ContractPath = Folder.WriteContract(Contract);
@@ -439,8 +478,8 @@ internal class RunTest
     [Test]
     public void TestTypesInNamespaces()
     {
-        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("Ns", [new TypeContract("Ns.A", []), new TypeContract("Ns.Outer`1.Inner", [])]),
-                                                           new NamespaceContract("Ns.A", [new TypeContract("Ns.A.B", [])])]);
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("Ns", [new TypeContract("Ns.A", [], []), new TypeContract("Ns.Outer`1.Inner", [], [])]),
+                                                           new NamespaceContract("Ns.A", [new TypeContract("Ns.A.B", [], [])])]);
 
         using TestFolder Folder = new();
         _ = Folder.WriteContract(Contract);

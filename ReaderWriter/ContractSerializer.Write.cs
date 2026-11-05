@@ -56,35 +56,68 @@ internal static partial class ContractSerializer
         WriteInt32(stream, typeContract.Methods.Length, ref length);
         foreach (MethodContract Item in typeContract.Methods)
             WriteMethodContract(stream, Item, ref length);
+
+        WriteInt32(stream, typeContract.Properties.Length, ref length);
+        foreach (PropertyContract Item in typeContract.Properties)
+            WritePropertyContract(stream, Item, ref length);
     }
 
     private static void WriteMethodContract(Stream stream, MethodContract methodContract, ref int length)
     {
         WriteString(stream, methodContract.Signature, ref length);
+        WriteInheritDoc(stream, methodContract.InheritDoc, ref length);
+        WriteMemberContract(stream, methodContract.Contract, ref length);
+    }
 
-        if (methodContract.InheritDoc is FullMethodName InheritDoc)
+    private static void WritePropertyContract(Stream stream, PropertyContract propertyContract, ref int length)
+    {
+        WriteString(stream, propertyContract.Signature, ref length);
+        WriteInheritDoc(stream, propertyContract.InheritDoc, ref length);
+        WriteAccessorContract(stream, propertyContract.GetterContract, ref length);
+        WriteAccessorContract(stream, propertyContract.SetterContract, ref length);
+    }
+
+    private static void WriteInheritDoc(Stream stream, FullMemberName? inheritDoc, ref int length)
+    {
+        if (inheritDoc is FullMemberName InheritDoc)
         {
             WriteInt32(stream, NotNullMarker, ref length);
-            WriteFullMethodName(stream, InheritDoc, ref length);
+            WriteFullMemberName(stream, InheritDoc, ref length);
         }
         else
         {
             WriteInt32(stream, NullMarker, ref length);
         }
+    }
 
-        WriteInt32(stream, methodContract.Preconditions.Length, ref length);
-        foreach (Precondition Item in methodContract.Preconditions)
+    private static void WriteAccessorContract(Stream stream, MemberContract? accessorContract, ref int length)
+    {
+        if (accessorContract is MemberContract AccessorContract)
+        {
+            WriteInt32(stream, NotNullMarker, ref length);
+            WriteMemberContract(stream, AccessorContract, ref length);
+        }
+        else
+        {
+            WriteInt32(stream, NullMarker, ref length);
+        }
+    }
+
+    private static void WriteMemberContract(Stream stream, MemberContract memberContract, ref int length)
+    {
+        WriteInt32(stream, memberContract.Preconditions.Length, ref length);
+        foreach (Precondition Item in memberContract.Preconditions)
             WritePrecondition(stream, Item, ref length);
 
-        WriteInt32(stream, methodContract.Postconditions.Length, ref length);
-        foreach (Postcondition Item in methodContract.Postconditions)
+        WriteInt32(stream, memberContract.Postconditions.Length, ref length);
+        foreach (Postcondition Item in memberContract.Postconditions)
             WritePostcondition(stream, Item, ref length);
 
-        WriteInt32(stream, methodContract.Exceptions.Length, ref length);
-        foreach (FullTypeName Item in methodContract.Exceptions)
+        WriteInt32(stream, memberContract.Exceptions.Length, ref length);
+        foreach (FullTypeName Item in memberContract.Exceptions)
             WriteFullTypeName(stream, Item, ref length);
 
-        WriteBoolean(stream, methodContract.NoThrow, ref length);
+        WriteBoolean(stream, memberContract.NoThrow, ref length);
     }
 
     private static void WritePrecondition(Stream stream, Precondition precondition, ref int length)
@@ -108,11 +141,11 @@ internal static partial class ContractSerializer
         WriteString(stream, fullTypeName.TypeName, ref length);
     }
 
-    private static void WriteFullMethodName(Stream stream, FullMethodName fullMethodName, ref int length)
+    private static void WriteFullMemberName(Stream stream, FullMemberName fullMemberName, ref int length)
     {
-        WriteString(stream, fullMethodName.Namespace, ref length);
-        WriteString(stream, fullMethodName.TypeName, ref length);
-        WriteString(stream, fullMethodName.Signature, ref length);
+        WriteString(stream, fullMemberName.Namespace, ref length);
+        WriteString(stream, fullMemberName.TypeName, ref length);
+        WriteString(stream, fullMemberName.Signature, ref length);
     }
 
     private static void WriteConditionSource(Stream stream, ConditionSource value, ref int length)

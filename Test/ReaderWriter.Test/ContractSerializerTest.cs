@@ -60,8 +60,8 @@ internal class ContractSerializerTest
     {
         Precondition NotNull = new("c1", new FullTypeName("E1", "T1"), "d1", ConditionSource.Inferred);
         Postcondition NotNegative = new("c2", "d2", ConditionSource.Declared);
-        MethodContract Method = new("Method", new FullMethodName("I1", "I2", "I3"), [NotNull], [NotNegative], [new FullTypeName("E2", "T2")], NoThrow: true);
-        AssemblyContract Contract = new("H", "N", "V", [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [Method])])]);
+        MethodContract Method = new("Method", new FullMemberName("I1", "I2", "I3"), new MemberContract([NotNull], [NotNegative], [new FullTypeName("E2", "T2")], NoThrow: true));
+        AssemblyContract Contract = new("H", "N", "V", [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [Method], [])])]);
         byte[] Expected = [.. Sample.StringBytes("H"),
                            .. Sample.StringBytes("N"),
                            .. Sample.StringBytes("V"),
@@ -88,7 +88,59 @@ internal class ContractSerializerTest
                            .. Sample.Int32Bytes(1),
                            .. Sample.StringBytes("E2"),
                            .. Sample.StringBytes("T2"),
-                           .. Sample.Int32Bytes(1),];
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.Int32Bytes(0),];
+
+        byte[] Data = Sample.Write(Contract, out int Length);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Data, Is.EqualTo(Expected));
+        Assert.That(Length, Is.EqualTo(Expected.Length));
+    }
+
+    [Test]
+    public void TestWritePropertyMemberOrder()
+    {
+        Precondition NotNull = new("c1", new FullTypeName("E1", "T1"), "d1", ConditionSource.Inferred);
+        Postcondition NotNegative = new("c2", "d2", ConditionSource.Declared);
+        MemberContract Getter = new([NotNull], [], [], NoThrow: true);
+        MemberContract Setter = new([], [NotNegative], [new FullTypeName("E2", "T2")], NoThrow: false);
+        PropertyContract Property = new("Property", new FullMemberName("I1", "I2", "I3"), Getter, Setter);
+        AssemblyContract Contract = new("H", "N", "V", [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [], [Property])])]);
+        byte[] Expected = [.. Sample.StringBytes("H"),
+                           .. Sample.StringBytes("N"),
+                           .. Sample.StringBytes("V"),
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.StringBytes("Ns"),
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.StringBytes("Ns.Type"),
+                           .. Sample.Int32Bytes(0),
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.StringBytes("Property"),
+                           0xFF, 0xFF, 0xFF, 0xFF,
+                           .. Sample.StringBytes("I1"),
+                           .. Sample.StringBytes("I2"),
+                           .. Sample.StringBytes("I3"),
+                           0xFF, 0xFF, 0xFF, 0xFF,
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.StringBytes("c1"),
+                           .. Sample.StringBytes("E1"),
+                           .. Sample.StringBytes("T1"),
+                           .. Sample.StringBytes("d1"),
+                           .. Sample.Int32Bytes(2),
+                           .. Sample.Int32Bytes(0),
+                           .. Sample.Int32Bytes(0),
+                           .. Sample.Int32Bytes(1),
+                           0xFF, 0xFF, 0xFF, 0xFF,
+                           .. Sample.Int32Bytes(0),
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.StringBytes("c2"),
+                           .. Sample.StringBytes("d2"),
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.Int32Bytes(1),
+                           .. Sample.StringBytes("E2"),
+                           .. Sample.StringBytes("T2"),
+                           .. Sample.Int32Bytes(0),];
 
         byte[] Data = Sample.Write(Contract, out int Length);
 
@@ -100,13 +152,28 @@ internal class ContractSerializerTest
     [Test]
     public void TestWriteNullInheritDoc()
     {
-        MethodContract Method = new("Method", InheritDoc: null, [], [], [], NoThrow: false);
-        AssemblyContract Contract = new(string.Empty, string.Empty, string.Empty, [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [Method])])]);
-        byte[] Expected = [.. Sample.MethodPrefixBytes(), .. new byte[20]];
+        MethodContract Method = new("Method", InheritDoc: null, MemberContract.Empty);
+        AssemblyContract Contract = new(string.Empty, string.Empty, string.Empty, [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [Method], [])])]);
+        byte[] Expected = [.. Sample.MethodPrefixBytes(), .. new byte[24]];
 
         byte[] Data = Sample.Write(Contract, out _);
 
         Assert.That(Data, Is.EqualTo(Expected));
+    }
+
+    [Test]
+    public void TestWriteNullPropertyMembers()
+    {
+        PropertyContract Property = new("Property", InheritDoc: null, GetterContract: null, SetterContract: null);
+        AssemblyContract Contract = new(string.Empty, string.Empty, string.Empty, [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [], [Property])])]);
+        byte[] Expected = [.. Sample.PropertyPrefixBytes(), .. new byte[12]];
+
+        byte[] Data = Sample.Write(Contract, out _);
+        AssemblyContract Result = ContractSerializer.ReadAssemblyContract(Data);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Data, Is.EqualTo(Expected));
+        Assert.That(Result, Is.EqualTo(Contract));
     }
 
     [Test]
@@ -212,8 +279,26 @@ internal class ContractSerializerTest
         AssertReadThrows(Data, "MethodContract.InheritDoc: Invalid nullable reference.");
     }
 
-    [TestCase(2, "MethodContract.NoThrow: Invalid boolean value '2'.")]
-    [TestCase(-1, "MethodContract.NoThrow: Invalid boolean value '-1'.")]
+    [TestCase(0, "PropertyContract.InheritDoc: Invalid nullable reference.")]
+    [TestCase(1, "PropertyContract.GetterContract: Invalid nullable reference.")]
+    [TestCase(2, "PropertyContract.SetterContract: Invalid nullable reference.")]
+    public void TestReadInvalidPropertyNullableReference(int index, string expectedMessage)
+    {
+        byte[] Data = [.. Sample.PropertyPrefixBytes(), .. new byte[index * 4], .. Sample.Int32Bytes(1), .. new byte[8]];
+
+        AssertReadThrows(Data, expectedMessage);
+    }
+
+    [Test]
+    public void TestReadNegativePropertyCount()
+    {
+        byte[] Data = [.. Sample.MethodPrefixBytes(), .. new byte[20], .. Sample.Int32Bytes(-1)];
+
+        AssertReadThrows(Data, "TypeContract.Properties: Negative count of items (-1).");
+    }
+
+    [TestCase(2, "MemberContract.NoThrow: Invalid boolean value '2'.")]
+    [TestCase(-1, "MemberContract.NoThrow: Invalid boolean value '-1'.")]
     public void TestReadInvalidBoolean(int value, string expectedMessage)
     {
         byte[] Data = [.. Sample.MethodPrefixBytes(), .. new byte[16], .. Sample.Int32Bytes(value)];

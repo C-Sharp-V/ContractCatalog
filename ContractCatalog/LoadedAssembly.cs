@@ -29,6 +29,11 @@ internal sealed class LoadedAssembly
     public IReadOnlyDictionary<string, MethodContract> MethodTable { get; init; } = new Dictionary<string, MethodContract>(StringComparer.Ordinal);
 
     /// <summary>
+    /// Gets the table that associates each full property signature with its contract.
+    /// </summary>
+    public IReadOnlyDictionary<string, PropertyContract> PropertyTable { get; init; } = new Dictionary<string, PropertyContract>(StringComparer.Ordinal);
+
+    /// <summary>
     /// Gets the namespaces of the assembly version, sorted using ordinal comparison.
     /// </summary>
     public ImmutableArray<string> NamespaceList { get; init; } = [];

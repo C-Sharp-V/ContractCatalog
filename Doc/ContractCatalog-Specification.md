@@ -20,12 +20,13 @@ This assembly references the data model assembly as an ordinary package, which i
 
 The catalog contains:
 + Contracts for all supported assemblies, stored as binary data in embedded resources.
-+ Query methods that enable a client to enumerate the assemblies of the catalog, and the namespaces, types and methods of each assembly version.
-+ Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 2.0.
++ Query methods that enable a client to enumerate the assemblies of the catalog, and the namespaces, types, methods and properties of each assembly version.
++ Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 3.0.
++ Query methods that enable a client to obtain, from information about a property or an indexer, a `PropertyContract` object as defined by the same version of the data model. In this document, "property" includes indexers.
 
-The catalog relies on a custom reader to get the contract from resources and create the `MethodContract` object.
+The catalog relies on a custom reader to get the contract from resources and create the `MethodContract` and `PropertyContract` objects.
 
-A `MethodContract` object may contain a reference to an inherited method in its `InheritDoc` member. This reference can be used to query the catalog again, recursively, until the final object is reached. This chain of queries can contain a cycle; it is the responsibility of the client to avoid it and stop querying the contract catalog.
+A `MethodContract` or `PropertyContract` object may contain a reference to an inherited member in its `InheritDoc` member. This reference can be used to query the catalog again, recursively, until the final object is reached. This chain of queries can contain a cycle; it is the responsibility of the client to avoid it and stop querying the contract catalog.
 
 A debug version of the package, with the `-Debug` suffix, is provided to assist in debugging a client assembly.
 
@@ -48,7 +49,7 @@ Resources that don't follow this two-level path and file name are ignored.
 
 Reading and deserializing the data is a lazy operation executed when the data is needed by the client.
 
-After deserialization the `AssemblyContract` is browsed to fill dictionaries as specified in the [Filling Dictionaries](#filling-dictionaries) section. Once read, the stream holding the data is discarded. Since the dictionaries contain the loaded contracts each resource is loaded at most once, barring concurrent load when the resource is loaded from multiple threads at the same time, in which case all instances but one are discarded.
+After deserialization the `AssemblyContract` is browsed to fill tables as specified in the [Filling Dictionaries](#filling-dictionaries) section. Once read, the stream holding the data is discarded. Since the dictionaries contain the loaded contracts each resource is loaded at most once, barring concurrent load when the resource is loaded from multiple threads at the same time, in which case all instances but one are discarded.
 
 In the project, resources have an associated logical name that uses the `%(RecursiveDir)%(Filename)%(Extension)` format. To locate a resource file, the catalog splits the resource name using the `\` or `/` separator, to obtain the assembly name directory, the version directory and the resource file name.
 
@@ -62,7 +63,7 @@ Queries don't throw exceptions (after validating arguments) unless it is `OutOfM
 
 An analyzer using the contract catalog is expected to report these exceptions as errors during the build phase.
 
-When looking up an assembly name, case-insensitive ordinal comparison is used. When looking up a namespace, a type name or a method signature, case-sensitive ordinal comparison is used.
+When looking up an assembly name, case-insensitive ordinal comparison is used. When looking up a namespace, a type name, a method signature or a property signature, case-sensitive ordinal comparison is used.
 
 Lists of names returned by queries are sorted using ordinal comparison and don't contain duplicates, so that a client that generates files from them is deterministic.
 
@@ -83,7 +84,7 @@ Before the first query the class fills two dictionaries and a list:
 + A dictionary of `string` / `string` that associates the unique ID made from the assembly name and the version to the corresponding resource name.
 + The list of assembly names, in their original casing, as they appear in resource names. Resources that are ignored as specified in the [Resources](#resources) section don't contribute a name. If two names differ only by case, which the packer prevents, the first one in the list of resources is kept. The list is sorted using ordinal comparison. This list is the value of the `AssemblyNameList` property.
 
-The class keeps a dictionary of loaded resources, that associates the unique ID of each resource loaded with the tables of its `AssemblyContract` (see below). This dictionary is initially empty. A resource that is not found or failed to load is recorded in the same dictionary with empty tables and marked as not loaded, so that it is not read again and queries for it find no method, namespace or type.
+The class keeps a dictionary of loaded resources, that associates the unique ID of each resource loaded with the tables of its `AssemblyContract` (see below). This dictionary is initially empty. A resource that is not found or failed to load is recorded in the same dictionary with empty tables and marked as not loaded, so that it is not read again and queries for it find no method, property, namespace or type.
 
 This dictionary is shared by all threads and supports concurrent access, for instance by using `ConcurrentDictionary`.
 
@@ -93,19 +94,25 @@ The method table is a dictionary of `string` / `MethodContract` with an entry fo
 + The key is the full method signature `{Namespace}.{TypeName}.{Signature}`, built from the `Signature` member of the `TypeContract` object (the declaring type signature, which is `{Namespace}.{TypeName}`), a dot and the `Signature` member of the `MethodContract` object, as described in the [data model][data-model-spec]. This is the string the packer checks for uniqueness (see the [Packer](#packer) section), and the documentation comment ID of the method without its `M:` prefix.
 + The value is the `MethodContract` object.
 
+The property table is a dictionary of `string` / `PropertyContract` with an entry for each property of each type in each namespace:
++ The key is the full property signature `{Namespace}.{TypeName}.{Signature}`, built from the `Signature` member of the `TypeContract` object, a dot and the `Signature` member of the `PropertyContract` object, as described in the [data model][data-model-spec]. This is the documentation comment ID of the property without its `P:` prefix.
++ The value is the `PropertyContract` object.
+
+The packer checks that full method signatures and full property signatures are unique within an assembly, methods and properties together (see the [Packer](#packer) section), so a string is never a key of both tables.
+
 The namespace list contains the `Namespace` member of each `NamespaceContract` object.
 
 The namespace table is a dictionary with an entry for each namespace of the namespace list:
 + The key is the namespace.
-+ The value is the list of type names of the namespace, and a dictionary that associates each type name of that list with the list of method signatures of the type.
++ The value is the list of type names of the namespace, a dictionary that associates each type name of that list with the list of method signatures of the type, and a dictionary that associates each type name of that list with the list of property signatures of the type.
 
-The type name of a `TypeContract` object is its `Signature` member without the `{Namespace}.` prefix, where `{Namespace}` is the `Namespace` member of the `NamespaceContract` object that contains it. The list of type names of a namespace contains the type names of the `TypeContract` objects of all `NamespaceContract` objects with that namespace. A `TypeContract` object whose `Signature` member doesn't start with `{Namespace}.` followed by at least one character, which the packer prevents, is not included in the namespace table, but its methods are included in the method table.
+The type name of a `TypeContract` object is its `Signature` member without the `{Namespace}.` prefix, where `{Namespace}` is the `Namespace` member of the `NamespaceContract` object that contains it. The list of type names of a namespace contains the type names of the `TypeContract` objects of all `NamespaceContract` objects with that namespace, whether these objects have methods, properties, both or neither. A `TypeContract` object whose `Signature` member doesn't start with `{Namespace}.` followed by at least one character, which the packer prevents, is not included in the namespace table, but its methods are included in the method table and its properties in the property table.
 
-The list of method signatures of a type contains the `Signature` member of each `MethodContract` object of all the `TypeContract` objects of the namespace with that type name.
+The list of method signatures of a type contains the `Signature` member of each `MethodContract` object of all the `TypeContract` objects of the namespace with that type name. The list of property signatures of a type contains the `Signature` member of each `PropertyContract` object of the same `TypeContract` objects.
 
-Keys of the method table and of the namespace table are compared using case-sensitive ordinal comparison. All lists are sorted using ordinal comparison and don't contain duplicates. A list can be empty: a `NamespaceContract` object can have no type, and a `TypeContract` object no method.
+Keys of the method table, of the property table and of the namespace table are compared using case-sensitive ordinal comparison. All lists are sorted using ordinal comparison and don't contain duplicates. A list can be empty: a `NamespaceContract` object can have no type, and a `TypeContract` object no method or no property.
 
-The tables are built completely before they are added to the dictionary of loaded resources, and are never modified afterward, so that a concurrent query never sees a partially filled table. If another thread has added tables for the same unique ID in the meantime, these tables are kept and used, and the new ones are discarded.
+The method table, the property table, the namespace list and the namespace table together are the tables of the `AssemblyContract` object. The tables are built completely before they are added to the dictionary of loaded resources, and are never modified afterward, so that a concurrent query never sees a partially filled table. If another thread has added tables for the same unique ID in the meantime, these tables are kept and used, and the new ones are discarded.
 
 ### Getting the Tables of an Assembly Version
 
@@ -147,30 +154,72 @@ Finally, the contract catalog looks up `fullMethodSignature` in the method table
 
 If the method signature cannot be found, the method returns `false`.
 
-Otherwise, this method returns `true` and sets `methodContract` to the object found. It contains preconditions, postconditions and exceptions for this method, stored in the catalog.
+Otherwise, this method returns `true` and sets `methodContract` to the object found. Its `Contract` member contains preconditions, postconditions and exceptions for this method, stored in the catalog.
 
 If the method returns `false`, `methodContract` is set to `MethodContract.Empty`.
 
 The `MethodContract.InheritDoc` member may contain either:
-+ `null`. No further action is expected from the client. Precondition, postcondition and exception collections contain the contract. If they are all empty it only means the method has no contract.
-+ `FullMethodName.Empty`, in which case the client is expected to locate the interface, or the base method, that this value implies, then call the contract catalog methods again.
-+ A reference to a `FullMethodName` object, in which case the client is expected to locate the method this value refers to, then query the contract catalog again.
++ `null`. No further action is expected from the client. The precondition, postcondition and exception collections of the `Contract` member contain the contract. If they are all empty it only means the method has no contract.
++ `FullMemberName.Empty`, in which case the client is expected to locate the interface, or the base method, that this value implies, then call the contract catalog methods again.
++ A reference to a `FullMemberName` object, in which case the client is expected to locate the method this value refers to, then query the contract catalog again.
 
 For the non-null case it is possible that the client would end up in a cycle. It is the responsibility of the client to avoid this cycle.
 
 To help clients follow the chain of inherited method documentation the following method is also available:
 
-`bool TryGetMethodContract(string assemblyName, Version version, FullMethodName fullMethodName, out MethodContract methodContract)`
+`bool TryGetMethodContract(string assemblyName, Version version, FullMemberName fullMemberName, out MethodContract methodContract)`
 
-It takes a `FullMethodName` object instead of a `fullMethodSignature` and otherwise performs identically, the key in the method table being `{Namespace}.{TypeName}.{Signature}` built from the members of `fullMethodName`. Given a `fullMethodName` the client must determine which assembly and which version to use, with a call to `TryGetAssemblyVersionList` for that assembly.
+It takes a `FullMemberName` object instead of a `fullMethodSignature` and otherwise performs identically, the key in the method table being `{Namespace}.{TypeName}.{Signature}` built from the members of `fullMemberName`. Given a `fullMemberName` the client must determine which assembly and which version to use, with a call to `TryGetAssemblyVersionList` for that assembly.
 
-If `fullMethodName.IsValid` is `false` (which is the case for `FullMethodName.Empty`) the method throws `ArgumentException`.
+If `fullMemberName.IsValid` is `false` (which is the case for `FullMemberName.Empty`) the method throws `ArgumentException`.
+
+Since a `FullMemberName` object can name a method or a property, `fullMemberName` can be the full name of a property. The method looks it up in the method table only, and returns `false` as for any other name that is not found.
+
+### TryGetPropertyContract
+
+Properties are queried in the same way as methods, with the following method:
+
+`bool TryGetPropertyContract(string assemblyName, Version version, string fullPropertySignature, out PropertyContract propertyContract)`
+
+`assemblyName` and `version` are validated as for `TryGetMethodContract`. `fullPropertySignature` must not be empty. If an argument is not valid, the method throws `ArgumentException`.
+
+The method gets the tables of the assembly version as specified in the [Getting the Tables of an Assembly Version](#getting-the-tables-of-an-assembly-version) section. At this point we have obtained the property table of the assembly, which is empty if its resource could not be loaded.
+
+`fullPropertySignature` can be obtained from the Roslyn documentation comment ID for the property or the indexer by skipping the `P:` prefix (if the prefix is not stripped, the method will return `false`).
+
+Finally, the contract catalog looks up `fullPropertySignature` in the property table to get the `PropertyContract` object.
+
+If the property signature cannot be found, the method returns `false` and sets `propertyContract` to `PropertyContract.Empty`.
+
+Otherwise, this method returns `true` and sets `propertyContract` to the object found. Its `GetterContract` and `SetterContract` members contain the preconditions, postconditions and exceptions of each accessor, stored in the catalog:
++ The client uses `GetterContract` when it reads the property, and `SetterContract` when it writes the property, whether with a `set` or an `init` accessor.
++ A `null` member means that the catalog has no contract for this accessor. It doesn't mean that the property has no such accessor, and it doesn't mean that the accessor has no contract either: the contract of the accessor is unknown.
++ A member can be a contract for an accessor that the property doesn't have. The client never uses it, since it only looks for the contract of an accessor that it calls.
+
+The `PropertyContract.InheritDoc` member may contain either:
++ `null`. No further action is expected from the client. `GetterContract` and `SetterContract` contain the contract.
++ `FullMemberName.Empty`, in which case the client is expected to locate the interface, or the base property, that this value implies, then call the contract catalog methods again.
++ A reference to a `FullMemberName` object, in which case the client is expected to locate the property this value refers to, then query the contract catalog again.
+
+As for methods, it is possible that the client would end up in a cycle, and it is the responsibility of the client to avoid it.
+
+To help clients follow the chain of inherited property documentation the following method is also available:
+
+`bool TryGetPropertyContract(string assemblyName, Version version, FullMemberName fullMemberName, out PropertyContract propertyContract)`
+
+It takes a `FullMemberName` object instead of a `fullPropertySignature` and otherwise performs identically, the key in the property table being `{Namespace}.{TypeName}.{Signature}` built from the members of `fullMemberName`. Given a `fullMemberName` the client must determine which assembly and which version to use, with a call to `TryGetAssemblyVersionList` for that assembly.
+
+If `fullMemberName.IsValid` is `false` (which is the case for `FullMemberName.Empty`) the method throws `ArgumentException`.
+
+The method looks up `fullMemberName` in the property table only: if it is the full name of a method, the method returns `false`.
+
+Note: the `InheritDoc` member of a `PropertyContract` object produced by ADPT always names a property, and the `InheritDoc` member of a `MethodContract` object always names a method, since ADPT skips the members that inherit the documentation of another kind of member. A client therefore follows the `InheritDoc` member of a property with `TryGetPropertyContract`, and that of a method with `TryGetMethodContract`.
 
 ### Enumeration
 
-The following members let a client enumerate the content of the catalog, for example to list the methods that have a contract and then get the contract of each of them with `TryGetMethodContract`. A client starts with `AssemblyNameList`, gets the versions of each assembly with `TryGetAssemblyVersionList`, then, for an assembly version, calls `TryGetNamespaceList`, `TryGetTypeNameList` for each namespace and `TryGetMethodSignatureList` for each type.
+The following members let a client enumerate the content of the catalog, for example to list the methods and properties that have a contract and then get the contract of each of them with `TryGetMethodContract` and `TryGetPropertyContract`. A client starts with `AssemblyNameList`, gets the versions of each assembly with `TryGetAssemblyVersionList`, then, for an assembly version, calls `TryGetNamespaceList`, `TryGetTypeNameList` for each namespace, and `TryGetMethodSignatureList` and `TryGetPropertySignatureList` for each type.
 
-These members return names only. `TryGetMethodContract` remains the only way to get a contract.
+These members return names only. `TryGetMethodContract` and `TryGetPropertyContract` remain the only way to get a contract.
 
 #### AssemblyNameList
 
@@ -202,7 +251,7 @@ The method gets the tables of the assembly version as specified in the [Getting 
 
 If the namespace cannot be found, which is always the case if the tables are marked as not loaded, the method returns `false` and an empty list.
 
-Otherwise, the method returns `true` and sets `typeNameList` to the list of type names of the namespace. This list can be empty.
+Otherwise, the method returns `true` and sets `typeNameList` to the list of type names of the namespace. This list can be empty. It contains the types that have only methods, only properties, both or neither.
 
 Note: as specified in the [data model][data-model-spec], containing types that come before the first generic one are represented as part of the namespace. For instance, the type nested in a non-generic type `Ns.Outer` is listed in the `Ns.Outer` namespace.
 
@@ -218,7 +267,21 @@ If the namespace or the type name cannot be found, the method returns `false` an
 
 Otherwise, the method returns `true` and sets `methodSignatureList` to the list of method signatures of the type. This list can be empty.
 
-For each signature `{Signature}` of the list, `TryGetMethodContract` returns `true` when called with the same assembly name and version, and the full method signature `{namespaceQualifiedName}.{typeName}.{Signature}`. The catalog doesn't check the format of the names it lists: a client that calls the overload of `TryGetMethodContract` that takes a `FullMethodName` object must be prepared for an `ArgumentException` if the name is not valid, or use the overload that takes a full method signature.
+For each signature `{Signature}` of the list, `TryGetMethodContract` returns `true` when called with the same assembly name and version, and the full method signature `{namespaceQualifiedName}.{typeName}.{Signature}`. The catalog doesn't check the format of the names it lists: a client that calls the overload of `TryGetMethodContract` that takes a `FullMemberName` object must be prepared for an `ArgumentException` if the name is not valid, or use the overload that takes a full method signature.
+
+#### TryGetPropertySignatureList
+
+`bool TryGetPropertySignatureList(string assemblyName, Version version, string namespaceQualifiedName, string typeName, out ImmutableArray<string> propertySignatureList)`
+
+Arguments are validated as for `TryGetMethodSignatureList`, and the method throws `ArgumentException` under the same conditions.
+
+The method gets the tables of the assembly version and looks up the namespace and the type name as `TryGetMethodSignatureList` does.
+
+If the namespace or the type name cannot be found, the method returns `false` and an empty list.
+
+Otherwise, the method returns `true` and sets `propertySignatureList` to the list of property signatures of the type. This list can be empty. For a given type, `TryGetMethodSignatureList` and `TryGetPropertySignatureList` both return `true` or both return `false`.
+
+For each signature `{Signature}` of the list, `TryGetPropertyContract` returns `true` when called with the same assembly name and version, and the full property signature `{namespaceQualifiedName}.{typeName}.{Signature}`. As for methods, the catalog doesn't check the format of the names it lists: a client that calls the overload of `TryGetPropertyContract` that takes a `FullMemberName` object must be prepared for an `ArgumentException` if the name is not valid, or use the overload that takes a full property signature.
 
 ### Reset Methods
 
@@ -285,7 +348,7 @@ If there are remaining bytes not read in the array, the method throws `InvalidDa
 The packer is a tool run only during compilation of the contract catalog library. It has no help and only informational messages if an error occurs.
 
 It takes the following parameters:
-+ The path to a directory containing subdirectories as described in the [resources](#resources) section. These directories contain json files using the format described in the [Code Contract File Format][code-contract-format-spec] specification. The tool supports version 1.0 of this format. All files are expected to be included in the git repository. All assembly names must be unique when compared case-insensitively. All version subdirectories must be valid versions for a .NET assembly, with all four parts filled and in canonical form: each part is written in decimal with no sign, spaces or leading zeros, so that the directory name is identical to the string returned by `Version.ToString()` for that version. Each part must be between 0 and 65535, the range of the 16-bit values that assembly metadata uses to store a version.
++ The path to a directory containing subdirectories as described in the [resources](#resources) section. These directories contain json files using the format described in the [Code Contract File Format][code-contract-format-spec] specification. The tool supports version 2.0 of this format, which holds a code contract that follows version 3.0 of the [data model][data-model-spec]. All files are expected to be included in the git repository. All assembly names must be unique when compared case-insensitively. All version subdirectories must be valid versions for a .NET assembly, with all four parts filled and in canonical form: each part is written in decimal with no sign, spaces or leading zeros, so that the directory name is identical to the string returned by `Version.ToString()` for that version. Each part must be between 0 and 65535, the range of the 16-bit values that assembly metadata uses to store a version.
 + The path to the resource directory where to write serialized files. Files are serialized using the [Reader Writer](#reader-writer) library, and are not expected to be included in the git repository.
 
 The packer exits with an error message if these arguments are not provided. Additional arguments are ignored.
@@ -295,13 +358,13 @@ Before starting to enumerate, the tool cleans up the destination directory by re
 The tool enumerates directories and subdirectories in the first path, and for each of them:
 + Looks for a file called `contracts.json`.
 + Deserializes the file using the `System.Text.Json` deserializer, as an envelope around an `AssemblyContract` object. Deserialization uses the rules found in the [Code Contract File Format][code-contract-format-spec] specification. The deserializer rejects a string that is not valid UTF-16, such as one with a lone surrogate, so all strings of the `AssemblyContract` object are valid UTF-16 and are written to the resource file unchanged.
-+ Checks that `FormatVersion` is 1.0 in the envelope and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
-+ Checks that all enum values are valid values as defined by their type.
++ Checks that `FormatVersion` is 2.0 in the envelope and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
++ Checks that all enum values are valid values as defined by their type, in the contracts of methods and of property accessors.
 + Checks that the version directory name is a valid version in canonical form.
 + Checks that `Name` and `Version` members of the `AssemblyContract` match their respective directory names.
 + Checks that the `Namespace` member of each `NamespaceContract` object is unique within their assembly.
 + Checks that the `Signature` member of each `TypeContract` object starts with the `Namespace` member of the `NamespaceContract` object that contains it, followed by a dot and at least one character, and is unique within their assembly.
-+ Checks that for all methods the full signature `{Namespace}.{TypeName}.{Signature}` is unique within their assembly.
++ Checks that for all methods and properties the full signature `{Namespace}.{TypeName}.{Signature}` is unique within their assembly. Methods and properties are checked together, since a `FullMemberName` object doesn't tell them apart: a method and a property with the same full signature are an error.
 + Creates the corresponding subdirectory in resources if the directory doesn't already exist.
 + Creates a file called `contracts.bin` in the directory created at the previous step.
 + Serializes the `AssemblyContract` object using the writer library.

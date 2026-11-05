@@ -7,7 +7,7 @@ using System.Threading;
 using CSharpV.Models;
 
 /// <summary>
-/// Provides the code contracts of the methods of the assemblies the catalog supports.
+/// Provides the code contracts of the methods and properties of the assemblies the catalog supports.
 /// </summary>
 public static partial class ContractCatalog
 {
@@ -83,20 +83,62 @@ public static partial class ContractCatalog
     /// </summary>
     /// <param name="assemblyName">The name of the assembly, compared without regard to case.</param>
     /// <param name="version">The version of the assembly, with four parts.</param>
-    /// <param name="fullMethodName">The full name of the method.</param>
+    /// <param name="fullMemberName">The full name of the method.</param>
     /// <param name="methodContract">Upon return, the contract of the method, or <see cref="MethodContract.Empty"/> if it is not found.</param>
     /// <returns><see langword="true"/> if the catalog has a contract for the method; otherwise, <see langword="false"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="assemblyName"/>, <paramref name="version"/> or <paramref name="fullMethodName"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="assemblyName"/> is empty, <paramref name="version"/> doesn't have four parts each between 0 and 65535, or <paramref name="fullMethodName"/> is not valid, as is the case for <see cref="FullMethodName.Empty"/>.</exception>
-    public static bool TryGetMethodContract(string assemblyName, Version version, FullMethodName fullMethodName, out MethodContract methodContract)
+    /// <exception cref="ArgumentNullException"><paramref name="assemblyName"/>, <paramref name="version"/> or <paramref name="fullMemberName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="assemblyName"/> is empty, <paramref name="version"/> doesn't have four parts each between 0 and 65535, or <paramref name="fullMemberName"/> is not valid, as is the case for <see cref="FullMemberName.Empty"/>.</exception>
+    public static bool TryGetMethodContract(string assemblyName, Version version, FullMemberName fullMemberName, out MethodContract methodContract)
     {
         ValidateAssemblyName(assemblyName);
         ValidateVersion(version);
 
-        // This call also validates fullMethodName, with the same parameter name.
-        string FullMethodSignature = StringFormatHelper.ToFullMethodSignature(fullMethodName);
+        // This call also validates fullMemberName, with the same parameter name.
+        string FullMemberSignature = StringFormatHelper.ToFullMemberSignature(fullMemberName);
 
-        return TryFindMethodContract(GetUniqueId(assemblyName, version), FullMethodSignature, out methodContract);
+        return TryFindMethodContract(GetUniqueId(assemblyName, version), FullMemberSignature, out methodContract);
+    }
+
+    /// <summary>
+    /// Gets the contract of a property or an indexer in a version of an assembly.
+    /// </summary>
+    /// <param name="assemblyName">The name of the assembly, compared without regard to case.</param>
+    /// <param name="version">The version of the assembly, with four parts.</param>
+    /// <param name="fullPropertySignature">The documentation comment ID of the property, without its <c>P:</c> prefix.</param>
+    /// <param name="propertyContract">Upon return, the contract of the property, or <see cref="PropertyContract.Empty"/> if it is not found.</param>
+    /// <returns><see langword="true"/> if the catalog has a contract for the property; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="assemblyName"/>, <paramref name="version"/> or <paramref name="fullPropertySignature"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="assemblyName"/> or <paramref name="fullPropertySignature"/> is empty, or <paramref name="version"/> doesn't have four parts each between 0 and 65535.</exception>
+    public static bool TryGetPropertyContract(string assemblyName, Version version, string fullPropertySignature, out PropertyContract propertyContract)
+    {
+        ValidateAssemblyName(assemblyName);
+        ValidateVersion(version);
+        ArgumentNullException.ThrowIfNull(fullPropertySignature);
+
+        return fullPropertySignature.Length == 0
+            ? throw new ArgumentException("The full property signature is empty.", nameof(fullPropertySignature))
+            : TryFindPropertyContract(GetUniqueId(assemblyName, version), fullPropertySignature, out propertyContract);
+    }
+
+    /// <summary>
+    /// Gets the contract of a property or an indexer in a version of an assembly, for example to follow the reference of an inherited contract.
+    /// </summary>
+    /// <param name="assemblyName">The name of the assembly, compared without regard to case.</param>
+    /// <param name="version">The version of the assembly, with four parts.</param>
+    /// <param name="fullMemberName">The full name of the property.</param>
+    /// <param name="propertyContract">Upon return, the contract of the property, or <see cref="PropertyContract.Empty"/> if it is not found.</param>
+    /// <returns><see langword="true"/> if the catalog has a contract for the property; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="assemblyName"/>, <paramref name="version"/> or <paramref name="fullMemberName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="assemblyName"/> is empty, <paramref name="version"/> doesn't have four parts each between 0 and 65535, or <paramref name="fullMemberName"/> is not valid, as is the case for <see cref="FullMemberName.Empty"/>.</exception>
+    public static bool TryGetPropertyContract(string assemblyName, Version version, FullMemberName fullMemberName, out PropertyContract propertyContract)
+    {
+        ValidateAssemblyName(assemblyName);
+        ValidateVersion(version);
+
+        // This call also validates fullMemberName, with the same parameter name.
+        string FullMemberSignature = StringFormatHelper.ToFullMemberSignature(fullMemberName);
+
+        return TryFindPropertyContract(GetUniqueId(assemblyName, version), FullMemberSignature, out propertyContract);
     }
 
     /// <summary>

@@ -113,7 +113,7 @@ internal class EnumerationTest
     [TestCase("A", new string[] { "B.C" })]
     [TestCase("A.B", new string[] { "C" })]
     [TestCase("Empty.Ns", new string[] { })]
-    [TestCase("Zeta", new string[] { "Alpha", "Beta", "alpha" })]
+    [TestCase("Zeta", new string[] { "Alpha", "Beta", "Gamma", "alpha" })]
     public void TestTypeNameList(string namespaceQualifiedName, string[] expected)
     {
         bool IsFound = ContractCatalog.TryGetTypeNameList(Sample.EnumerationName, Sample.OtherVersion, namespaceQualifiedName, out ImmutableArray<string> TypeNameList);
@@ -140,6 +140,7 @@ internal class EnumerationTest
     [TestCase("Zeta", "Beta", new string[] { "First", "Second", "Third" })]
     [TestCase("Zeta", "Alpha", new string[] { })]
     [TestCase("Zeta", "alpha", new string[] { })]
+    [TestCase("Zeta", "Gamma", new string[] { })]
     [TestCase("A", "B.C", new string[] { "FromA" })]
     [TestCase("A.B", "C", new string[] { "FromAB" })]
     public void TestMethodSignatureList(string namespaceQualifiedName, string typeName, string[] expected)
@@ -197,6 +198,65 @@ internal class EnumerationTest
         Assert.That(NotFoundList, Is.Empty);
     }
 
+    [TestCase("Zeta", "Beta", new string[] { "Count", "Size" })]
+    [TestCase("Zeta", "Gamma", new string[] { "Item(System.Int32)" })]
+    [TestCase("Zeta", "Alpha", new string[] { })]
+    [TestCase("A", "B.C", new string[] { "PropertyFromA" })]
+    [TestCase("A.B", "C", new string[] { })]
+    public void TestPropertySignatureList(string namespaceQualifiedName, string typeName, string[] expected)
+    {
+        bool IsFound = ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, Sample.OtherVersion, namespaceQualifiedName, typeName, out ImmutableArray<string> SignatureList);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsFound, Is.True);
+        Assert.That(SignatureList, Is.EqualTo(expected));
+    }
+
+    [TestCase(Sample.EnumerationName, "A", "C")]
+    [TestCase(Sample.EnumerationName, "A.B", "B.C")]
+    [TestCase(Sample.EnumerationName, "Zeta", "gamma")]
+    [TestCase(Sample.EnumerationName, "Unknown", "Beta")]
+    [TestCase(Sample.EnumerationName, "Other", "Type")]
+    [TestCase(Sample.CorruptName, "Ns", "First")]
+    public void TestPropertySignatureListUnknown(string assemblyName, string namespaceQualifiedName, string typeName)
+    {
+        bool IsFound = ContractCatalog.TryGetPropertySignatureList(assemblyName, Sample.OtherVersion, namespaceQualifiedName, typeName, out ImmutableArray<string> SignatureList);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsFound, Is.False);
+        Assert.That(SignatureList, Is.Empty);
+    }
+
+    [Test]
+    public void TestListedPropertiesHaveContracts()
+    {
+        List<string> FoundList = [];
+        List<string> NotFoundList = [];
+
+        _ = ContractCatalog.TryGetNamespaceList(Sample.EnumerationName, Sample.OtherVersion, out ImmutableArray<string> NamespaceList);
+
+        foreach (string Namespace in NamespaceList)
+        {
+            _ = ContractCatalog.TryGetTypeNameList(Sample.EnumerationName, Sample.OtherVersion, Namespace, out ImmutableArray<string> TypeNameList);
+
+            foreach (string TypeName in TypeNameList)
+            {
+                _ = ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, Sample.OtherVersion, Namespace, TypeName, out ImmutableArray<string> SignatureList);
+
+                foreach (string Signature in SignatureList)
+                {
+                    string FullPropertySignature = $"{Namespace}.{TypeName}.{Signature}";
+                    List<string> Target = ContractCatalog.TryGetPropertyContract(Sample.EnumerationName, Sample.OtherVersion, FullPropertySignature, out _) ? FoundList : NotFoundList;
+                    Target.Add(FullPropertySignature);
+                }
+            }
+        }
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(FoundList, Has.Count.EqualTo(4));
+        Assert.That(NotFoundList, Is.Empty);
+    }
+
     [TestCase(Sample.MismatchedSignature)]
     [TestCase(Sample.EdgeSignature)]
     public void TestTypeNotInNamespaceKeepsMethods(string fullMethodSignature)
@@ -209,12 +269,24 @@ internal class EnumerationTest
     }
 
     [Test]
+    public void TestTypeNotInNamespaceKeepsProperties()
+    {
+        bool IsFound = ContractCatalog.TryGetPropertyContract(Sample.EnumerationName, Sample.OtherVersion, Sample.MismatchedPropertySignature, out PropertyContract Contract);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsFound, Is.True);
+        Assert.That(Contract, Is.Not.SameAs(PropertyContract.Empty));
+    }
+
+    [Test]
     public void TestEnumerationLoadsResourceOnce()
     {
         _ = ContractCatalog.TryGetNamespaceList(Sample.EnumerationName, Sample.OtherVersion, out _);
         _ = ContractCatalog.TryGetTypeNameList(Sample.EnumerationName, Sample.OtherVersion, "Zeta", out _);
         _ = ContractCatalog.TryGetMethodSignatureList(Sample.EnumerationName, Sample.OtherVersion, "Zeta", "Beta", out _);
+        _ = ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, Sample.OtherVersion, "Zeta", "Beta", out _);
         _ = ContractCatalog.TryGetMethodContract(Sample.EnumerationName, Sample.OtherVersion, "Zeta.Beta.First", out _);
+        _ = ContractCatalog.TryGetPropertyContract(Sample.EnumerationName, Sample.OtherVersion, "Zeta.Beta.Size", out _);
 
         Assert.That(Sample.ResourceAssembly.GetOpenCount(Sample.EnumerationResourceName), Is.EqualTo(1));
     }
@@ -310,6 +382,32 @@ internal class EnumerationTest
         Assert.That(() => ContractCatalog.TryGetMethodSignatureList(Sample.EnumerationName, Sample.OtherVersion, "Zeta", NullString, out _),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("typeName"));
         Assert.That(() => ContractCatalog.TryGetMethodSignatureList(Sample.EnumerationName, Sample.OtherVersion, "Zeta", string.Empty, out _),
+                    Throws.ArgumentException.With.Message.StartsWith("The type name is empty.").And.Property(nameof(ArgumentException.ParamName)).EqualTo("typeName"));
+    }
+
+    [Test]
+    public void TestPropertySignatureListInvalidArguments()
+    {
+        string NullString = Sample.CreateNull<string>();
+        Version NullVersion = Sample.CreateNull<Version>();
+        Version InvalidVersion = new(1, 0);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(NullString, Sample.OtherVersion, "Zeta", "Beta", out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("assemblyName"));
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(string.Empty, Sample.OtherVersion, "Zeta", "Beta", out _),
+                    Throws.ArgumentException.With.Message.StartsWith("The assembly name is empty.").And.Property(nameof(ArgumentException.ParamName)).EqualTo("assemblyName"));
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, NullVersion, "Zeta", "Beta", out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("version"));
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, InvalidVersion, "Zeta", "Beta", out _),
+                    Throws.ArgumentException.With.Message.StartsWith("The version must have four parts, each between 0 and 65535.").And.Property(nameof(ArgumentException.ParamName)).EqualTo("version"));
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, Sample.OtherVersion, NullString, "Beta", out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("namespaceQualifiedName"));
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, Sample.OtherVersion, string.Empty, "Beta", out _),
+                    Throws.ArgumentException.With.Message.StartsWith("The namespace is empty.").And.Property(nameof(ArgumentException.ParamName)).EqualTo("namespaceQualifiedName"));
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, Sample.OtherVersion, "Zeta", NullString, out _),
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("typeName"));
+        Assert.That(() => ContractCatalog.TryGetPropertySignatureList(Sample.EnumerationName, Sample.OtherVersion, "Zeta", string.Empty, out _),
                     Throws.ArgumentException.With.Message.StartsWith("The type name is empty.").And.Property(nameof(ArgumentException.ParamName)).EqualTo("typeName"));
     }
 }

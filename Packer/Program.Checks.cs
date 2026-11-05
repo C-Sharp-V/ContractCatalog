@@ -129,10 +129,11 @@ internal static partial class Program
     {
         HashSet<string> SignatureSet = new(StringComparer.Ordinal);
 
-        foreach (string Signature in GetFullMethodSignatures(contract))
+        // Methods and properties share the set, since a full member name doesn't tell them apart.
+        foreach (string Signature in GetFullMemberSignatures(contract))
             if (!SignatureSet.Add(Signature))
             {
-                error.WriteLine($"File '{path}' contains the method '{Signature}' more than once.");
+                error.WriteLine($"File '{path}' contains the member '{Signature}' more than once.");
                 return false;
             }
 
@@ -146,23 +147,45 @@ internal static partial class Program
                 yield return Type;
     }
 
-    private static IEnumerable<string> GetFullMethodSignatures(AssemblyContract contract)
+    private static IEnumerable<string> GetFullMemberSignatures(AssemblyContract contract)
     {
         foreach (TypeContract Type in GetTypes(contract))
+        {
             foreach (MethodContract Method in Type.Methods)
                 yield return $"{Type.Signature}.{Method.Signature}";
+
+            foreach (PropertyContract Property in Type.Properties)
+                yield return $"{Type.Signature}.{Property.Signature}";
+        }
+    }
+
+    private static IEnumerable<MemberContract> GetMemberContracts(AssemblyContract contract)
+    {
+        foreach (TypeContract Type in GetTypes(contract))
+        {
+            foreach (MethodContract Method in Type.Methods)
+                yield return Method.Contract;
+
+            foreach (PropertyContract Property in Type.Properties)
+            {
+                if (Property.GetterContract is MemberContract GetterContract)
+                    yield return GetterContract;
+
+                if (Property.SetterContract is MemberContract SetterContract)
+                    yield return SetterContract;
+            }
+        }
     }
 
     private static IEnumerable<ConditionSource> GetConditionSources(AssemblyContract contract)
     {
-        foreach (TypeContract Type in GetTypes(contract))
-            foreach (MethodContract Method in Type.Methods)
-            {
-                foreach (Precondition Item in Method.Preconditions)
-                    yield return Item.Source;
+        foreach (MemberContract Member in GetMemberContracts(contract))
+        {
+            foreach (Precondition Item in Member.Preconditions)
+                yield return Item.Source;
 
-                foreach (Postcondition Item in Method.Postconditions)
-                    yield return Item.Source;
-            }
+            foreach (Postcondition Item in Member.Postconditions)
+                yield return Item.Source;
+        }
     }
 }

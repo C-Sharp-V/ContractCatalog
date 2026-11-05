@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.ContractCatalog</AssemblyName>
         <RootNamespace>CSharpV.Contracts.Catalog</RootNamespace>
-        <Version>1.1.0</Version>
+        <Version>2.0.0</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V Contracts Catalog</Title>
         <Description>A catalog of all contracts available to C#V components.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>1.1.0.5</AssemblyVersion>
-        <FileVersion>1.1.0.5</FileVersion>
+        <AssemblyVersion>2.0.0.6</AssemblyVersion>
+        <FileVersion>2.0.0.6</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -75,16 +75,21 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="2.1.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModel" Version="2.1.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="3.0.2" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="3.0.2" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="3.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="3.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\ReaderWriter\ReaderWriter.csproj" />
         <!-- The packer only has to be built first: it is run before compiling, and is neither referenced nor published. -->
         <ProjectReference Include="..\Packer\Packer.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" SetTargetFramework="TargetFramework=net10.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="Contracts\System.Linq.AsyncEnumerable\10.0.0.0\" />
+      <Folder Include="Contracts\System.Net.ServerSentEvents\10.0.0.0\" />
     </ItemGroup>
 
     <PropertyGroup>

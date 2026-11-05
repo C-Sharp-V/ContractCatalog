@@ -96,7 +96,7 @@ internal class EnvelopeTest
         Assert.That(Document.RootElement.ValueKind, Is.Not.EqualTo(JsonValueKind.Undefined));
     }
 
-    [TestCase("2.0")]
+    [TestCase("1.0")]
     [TestCase("1.0.0")]
     [TestCase("1")]
     [TestCase("1.0 ")]

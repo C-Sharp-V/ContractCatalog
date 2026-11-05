@@ -9,7 +9,7 @@ using CSharpV.Models;
 
 internal static class Sample
 {
-    public const string FormatVersion = "1.0";
+    public const string FormatVersion = "2.0";
     public const string EmptyContract = "{}";
     public const string AssemblyName = "System.Runtime";
     public const string VersionName = "10.0.0.0";
@@ -49,13 +49,13 @@ internal static class Sample
     {
         Precondition NotNull = new("value is not null", new FullTypeName("System", "ArgumentNullException"), "La valeur n'est pas nulle, é.", ConditionSource.Declared);
         Postcondition NotNegative = new("result >= 0", "Le résultat coûte 0 €.", ConditionSource.Inferred);
-        MethodContract Parse = new("Parse(System.String)", InheritDoc: null, [NotNull], [NotNegative], [new FullTypeName("System", "FormatException")], NoThrow: false);
-        MethodContract Inherited = new("ToString", new FullMethodName("System", "Object", "ToString"), [], [], [], NoThrow: false);
-        MethodContract Overload = new("Parse(System.ReadOnlySpan{System.Char})", InheritDoc: null, [], [], [], NoThrow: true);
+        MethodContract Parse = new("Parse(System.String)", InheritDoc: null, new MemberContract([NotNull], [NotNegative], [new FullTypeName("System", "FormatException")], NoThrow: false));
+        MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty);
+        MethodContract Overload = new("Parse(System.ReadOnlySpan{System.Char})", InheritDoc: null, MemberContract.Empty with { NoThrow = true });
 
         return new AssemblyContract("0123456789ABCDEF",
                                     assemblyName,
                                     versionName,
-                                    [new NamespaceContract("System", [new TypeContract("System.Int32", [Parse, Inherited, Overload]), new TypeContract("System.Int64", [Parse])])]);
+                                    [new NamespaceContract("System", [new TypeContract("System.Int32", [Parse, Inherited, Overload], []), new TypeContract("System.Int64", [Parse], [])])]);
     }
 }

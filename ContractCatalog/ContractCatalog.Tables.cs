@@ -14,18 +14,20 @@ public static partial class ContractCatalog
     private static LoadedAssembly CreateLoadedAssembly(AssemblyContract contract)
     {
         Dictionary<string, MethodContract> MethodTable = new(StringComparer.Ordinal);
-        Dictionary<string, Dictionary<string, SortedSet<string>>> SignatureSetTable = new(StringComparer.Ordinal);
+        Dictionary<string, PropertyContract> PropertyTable = new(StringComparer.Ordinal);
+        Dictionary<string, Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)>> SignatureSetTable = new(StringComparer.Ordinal);
 
         foreach (NamespaceContract Namespace in contract.Namespaces)
         {
-            Dictionary<string, SortedSet<string>> TypeTable = GetOrAddTypeTable(SignatureSetTable, Namespace.Namespace);
+            Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)> TypeTable = GetOrAddTypeTable(SignatureSetTable, Namespace.Namespace);
 
             foreach (TypeContract Type in Namespace.Types)
             {
                 AddMethods(MethodTable, Type);
+                AddProperties(PropertyTable, Type);
 
                 if (TryGetTypeName(Namespace.Namespace, Type.Signature, out string TypeName))
-                    AddMethodSignatures(TypeTable, TypeName, Type);
+                    AddMemberSignatures(TypeTable, TypeName, Type);
                 else
                     Debug.Assert(TypeName.Length == 0, "The type name is always empty if TryGetTypeName returns false.");
             }
@@ -35,14 +37,16 @@ public static partial class ContractCatalog
         {
             IsLoaded = true,
             MethodTable = MethodTable,
+            PropertyTable = PropertyTable,
             NamespaceList = ToSortedList(SignatureSetTable.Keys),
             NamespaceTable = CreateNamespaceTable(SignatureSetTable),
         };
     }
 
-    private static Dictionary<string, SortedSet<string>> GetOrAddTypeTable(Dictionary<string, Dictionary<string, SortedSet<string>>> signatureSetTable, string namespaceQualifiedName)
+    private static Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)> GetOrAddTypeTable(Dictionary<string, Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)>> signatureSetTable,
+                                                                                                                        string namespaceQualifiedName)
     {
-        if (!signatureSetTable.TryGetValue(namespaceQualifiedName, out Dictionary<string, SortedSet<string>>? TypeTable))
+        if (!signatureSetTable.TryGetValue(namespaceQualifiedName, out Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)>? TypeTable))
         {
             TypeTable = new(StringComparer.Ordinal);
             signatureSetTable.Add(namespaceQualifiedName, TypeTable);
@@ -56,6 +60,13 @@ public static partial class ContractCatalog
         // The packer checks that full method signatures are unique within an assembly, so no entry is replaced.
         foreach (MethodContract Method in type.Methods)
             methodTable[$"{type.Signature}.{Method.Signature}"] = Method;
+    }
+
+    private static void AddProperties(Dictionary<string, PropertyContract> propertyTable, TypeContract type)
+    {
+        // The packer checks that full property signatures are unique within an assembly, so no entry is replaced.
+        foreach (PropertyContract Property in type.Properties)
+            propertyTable[$"{type.Signature}.{Property.Signature}"] = Property;
     }
 
     // The packer checks that each type signature starts with the namespace that contains it. A type that doesn't is left out of the namespace table.
@@ -73,39 +84,47 @@ public static partial class ContractCatalog
         return false;
     }
 
-    private static void AddMethodSignatures(Dictionary<string, SortedSet<string>> typeTable, string typeName, TypeContract type)
+    private static void AddMemberSignatures(Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)> typeTable, string typeName, TypeContract type)
     {
-        if (!typeTable.TryGetValue(typeName, out SortedSet<string>? SignatureSet))
+        if (!typeTable.TryGetValue(typeName, out (SortedSet<string> MethodSet, SortedSet<string> PropertySet) SignatureSets))
         {
-            SignatureSet = new(StringComparer.Ordinal);
-            typeTable.Add(typeName, SignatureSet);
+            SignatureSets = (new SortedSet<string>(StringComparer.Ordinal), new SortedSet<string>(StringComparer.Ordinal));
+            typeTable.Add(typeName, SignatureSets);
         }
 
         foreach (MethodContract Method in type.Methods)
-            _ = SignatureSet.Add(Method.Signature);
+            _ = SignatureSets.MethodSet.Add(Method.Signature);
+
+        foreach (PropertyContract Property in type.Properties)
+            _ = SignatureSets.PropertySet.Add(Property.Signature);
     }
 
-    private static Dictionary<string, NamespaceContent> CreateNamespaceTable(Dictionary<string, Dictionary<string, SortedSet<string>>> signatureSetTable)
+    private static Dictionary<string, NamespaceContent> CreateNamespaceTable(Dictionary<string, Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)>> signatureSetTable)
     {
         Dictionary<string, NamespaceContent> Table = new(StringComparer.Ordinal);
 
-        foreach (KeyValuePair<string, Dictionary<string, SortedSet<string>>> Entry in signatureSetTable)
+        foreach (KeyValuePair<string, Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)>> Entry in signatureSetTable)
             Table.Add(Entry.Key, CreateNamespaceContent(Entry.Value));
 
         return Table;
     }
 
-    private static NamespaceContent CreateNamespaceContent(Dictionary<string, SortedSet<string>> typeTable)
+    private static NamespaceContent CreateNamespaceContent(Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)> typeTable)
     {
         Dictionary<string, ImmutableArray<string>> MethodSignatureTable = new(StringComparer.Ordinal);
+        Dictionary<string, ImmutableArray<string>> PropertySignatureTable = new(StringComparer.Ordinal);
 
-        foreach (KeyValuePair<string, SortedSet<string>> Entry in typeTable)
-            MethodSignatureTable.Add(Entry.Key, [.. Entry.Value]);
+        foreach (KeyValuePair<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)> Entry in typeTable)
+        {
+            MethodSignatureTable.Add(Entry.Key, [.. Entry.Value.MethodSet]);
+            PropertySignatureTable.Add(Entry.Key, [.. Entry.Value.PropertySet]);
+        }
 
         return new NamespaceContent
         {
             TypeNameList = ToSortedList(typeTable.Keys),
             MethodSignatureTable = MethodSignatureTable,
+            PropertySignatureTable = PropertySignatureTable,
         };
     }
 

@@ -98,7 +98,7 @@ internal class ContractCatalogTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsFound, Is.True);
         Assert.That(Contract, Is.EqualTo(Sample.Inherited));
-        Assert.That(Contract.InheritDoc, Is.EqualTo(new FullMethodName("System", "Object", "ToString")));
+        Assert.That(Contract.InheritDoc, Is.EqualTo(new FullMemberName("System", "Object", "ToString")));
     }
 
     [TestCase("System.Int32.Parse(System.Object)")]
@@ -296,7 +296,7 @@ internal class ContractCatalogTest
     public void TestMethodContractInvalidVersion(string version)
     {
         Version InvalidVersion = Version.Parse(version);
-        FullMethodName Parse = new("System", "Int32", "Parse(System.String)");
+        FullMemberName Parse = new("System", "Int32", "Parse(System.String)");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => ContractCatalog.TryGetMethodContract(Sample.RuntimeName, InvalidVersion, Sample.ParseSignature, out _),
@@ -310,7 +310,7 @@ internal class ContractCatalogTest
     public void TestMethodContractValidVersion(string version)
     {
         Version ValidVersion = Version.Parse(version);
-        FullMethodName Parse = new("System", "Int32", "Parse(System.String)");
+        FullMemberName Parse = new("System", "Int32", "Parse(System.String)");
 
         bool IsFoundBySignature = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, ValidVersion, Sample.ParseSignature, out MethodContract ContractBySignature);
         bool IsFoundByName = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, ValidVersion, Parse, out MethodContract ContractByName);
@@ -325,7 +325,7 @@ internal class ContractCatalogTest
     [Test]
     public void TestMethodContractByFullName()
     {
-        bool IsFound = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, new FullMethodName("System", "Int32", "Parse(System.String)"), out MethodContract Contract);
+        bool IsFound = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, new FullMemberName("System", "Int32", "Parse(System.String)"), out MethodContract Contract);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsFound, Is.True);
@@ -335,7 +335,7 @@ internal class ContractCatalogTest
     [Test]
     public void TestMethodContractByFullNameUnknown()
     {
-        bool IsFound = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, new FullMethodName("System", "Int32", "Parse(System.Object)"), out MethodContract Contract);
+        bool IsFound = ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, new FullMemberName("System", "Int32", "Parse(System.Object)"), out MethodContract Contract);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsFound, Is.False);
@@ -347,8 +347,8 @@ internal class ContractCatalogTest
     {
         string NullString = Sample.CreateNull<string>();
         Version NullVersion = Sample.CreateNull<Version>();
-        FullMethodName NullName = Sample.CreateNull<FullMethodName>();
-        FullMethodName Parse = new("System", "Int32", "Parse(System.String)");
+        FullMemberName NullName = Sample.CreateNull<FullMemberName>();
+        FullMemberName Parse = new("System", "Int32", "Parse(System.String)");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => ContractCatalog.TryGetMethodContract(NullString, Sample.RuntimeVersion, Parse, out _),
@@ -358,19 +358,19 @@ internal class ContractCatalogTest
         Assert.That(() => ContractCatalog.TryGetMethodContract(Sample.RuntimeName, NullVersion, Parse, out _),
                     Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("version"));
         Assert.That(() => ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, NullName, out _),
-                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMethodName"));
+                    Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("fullMemberName"));
     }
 
     [Test]
     public void TestMethodContractByFullNameNotValid()
     {
-        FullMethodName EmptySignature = new("System", "Int32", string.Empty);
+        FullMemberName EmptySignature = new("System", "Int32", string.Empty);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, FullMethodName.Empty, out _),
-                    Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("fullMethodName"));
+        Assert.That(() => ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, FullMemberName.Empty, out _),
+                    Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("fullMemberName"));
         Assert.That(() => ContractCatalog.TryGetMethodContract(Sample.RuntimeName, Sample.RuntimeVersion, EmptySignature, out _),
-                    Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("fullMethodName"));
+                    Throws.ArgumentException.With.Property(nameof(ArgumentException.ParamName)).EqualTo("fullMemberName"));
     }
 
     [Test]

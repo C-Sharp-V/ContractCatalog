@@ -30,6 +30,18 @@ public static partial class ContractCatalog
         return false;
     }
 
+    private static bool TryFindPropertyContract(string uniqueId, string fullPropertySignature, out PropertyContract propertyContract)
+    {
+        if (GetLoadedAssembly(uniqueId).PropertyTable.TryGetValue(fullPropertySignature, out PropertyContract? Found))
+        {
+            propertyContract = Found;
+            return true;
+        }
+
+        propertyContract = PropertyContract.Empty;
+        return false;
+    }
+
     // If several threads load the same resource at the same time, the first tables added are kept and the others are discarded.
     private static LoadedAssembly GetLoadedAssembly(string uniqueId)
         => LoadedTable.GetOrAdd(uniqueId, LoadAssembly);

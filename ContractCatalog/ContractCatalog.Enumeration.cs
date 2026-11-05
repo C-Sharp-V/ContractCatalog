@@ -90,6 +90,36 @@ public static partial class ContractCatalog
         return false;
     }
 
+    /// <summary>
+    /// Gets the property signatures of a type in a version of an assembly.
+    /// </summary>
+    /// <param name="assemblyName">The name of the assembly, compared without regard to case.</param>
+    /// <param name="version">The version of the assembly, with four parts.</param>
+    /// <param name="namespaceQualifiedName">The namespace of the type, compared using case-sensitive ordinal comparison.</param>
+    /// <param name="typeName">The type name, compared using case-sensitive ordinal comparison.</param>
+    /// <param name="propertySignatureList">Upon return, the property signatures, sorted using ordinal comparison, or an empty list if the type is not found.</param>
+    /// <returns><see langword="true"/> if the type is found in the namespace; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="assemblyName"/>, <paramref name="version"/>, <paramref name="namespaceQualifiedName"/> or <paramref name="typeName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="assemblyName"/>, <paramref name="namespaceQualifiedName"/> or <paramref name="typeName"/> is empty, or <paramref name="version"/> doesn't have four parts each between 0 and 65535.</exception>
+    public static bool TryGetPropertySignatureList(string assemblyName, Version version, string namespaceQualifiedName, string typeName, out ImmutableArray<string> propertySignatureList)
+    {
+        ValidateAssemblyName(assemblyName);
+        ValidateVersion(version);
+        ValidateNamespace(namespaceQualifiedName);
+        ValidateTypeName(typeName);
+
+        // The namespace and the type name are looked up separately, so that a type is found only in its own namespace.
+        if (GetLoadedAssembly(GetUniqueId(assemblyName, version)).NamespaceTable.TryGetValue(namespaceQualifiedName, out NamespaceContent? Content) &&
+            Content.PropertySignatureTable.TryGetValue(typeName, out ImmutableArray<string> Found))
+        {
+            propertySignatureList = Found;
+            return true;
+        }
+
+        propertySignatureList = [];
+        return false;
+    }
+
     private static void ValidateNamespace(string namespaceQualifiedName)
     {
         ArgumentNullException.ThrowIfNull(namespaceQualifiedName);
