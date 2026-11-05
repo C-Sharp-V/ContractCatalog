@@ -381,7 +381,7 @@ Otherwise, the program exits with exit code 0 and no message.
 
 The `Contracts` directory contains, in addition to the contracts of real libraries, the contracts of a fake assembly named `fake0123456789`, version `1.0.0.0`. They are written by hand, not produced by ADPT, and describe cases that the contracts of real libraries don't contain, such as an inherited contract named explicitly, a cycle of inherited contracts, or an exception type that the client cannot resolve. Clients of the catalog, such as the C#V analyzer, test these cases by compiling an assembly with this name and version from source. The name is chosen so that it cannot match a real assembly.
 
-These contracts are part of the catalog: they are packed and shipped like any other, and the `fake0123456789` directory must not be removed. Changing them breaks the tests of the clients that depend on them. The `README.md` file of the `Contracts` directory lists each method and the case it covers.
+These contracts are part of the catalog: they are packed and shipped like any other, and the `fake0123456789` directory must not be removed. Changing them breaks the tests of the clients that depend on them. The `README.md` file of the `Contracts` directory lists each method and each property and the case it covers.
 
 ## Build Steps
 

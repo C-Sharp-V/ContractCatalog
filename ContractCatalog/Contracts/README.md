@@ -24,4 +24,20 @@ All the types are in the `Fake0123456789` namespace.
 | `Implementer.Second()` | Empty `InheritDoc` | An inherited contract found in an implemented interface, `ITwo`, that also declares a `First()` method. |
 | `Implementer.Other()` | Empty `InheritDoc` | An inherited contract that cannot be found: `Other()` overrides nothing and implements no interface member, although its type implements `ITwo`. |
 
+The properties and indexers below cover the same cases for the contracts of accessors. The analyzer tests declare each of them with both a `get` and a `set` accessor, whatever their contract.
+
+| Property | Contract | Case tested |
+| -------- | -------- | ----------- |
+| `Holder.Value` | Getter `NoThrow`, setter not `NoThrow` | The contract of the accessor that is called, not of the other one. |
+| `Holder.ReadOnly` | Getter `NoThrow`, no setter contract | An accessor without a contract, although its property has one. |
+| `Holder[int]` | Getter `NoThrow`, with a precondition that throws `ArgumentOutOfRangeException`, setter `NoThrow` | An indexer, `Item(System.Int32)`, whose getter can throw only the exception of its precondition. |
+| `HolderInheriting.Value` | `InheritDoc` naming `Holder.Value` | An inherited contract found by name. |
+| `HolderInheriting.Run` | `InheritDoc` naming `Target.Run()` | An inherited contract named by a property but found only as a method, which a property cannot inherit. |
+| `HolderCycle.First` and `HolderCycle.Second` | Each one has an `InheritDoc` naming the other | A cycle of inherited contracts. |
+| `IHolder.Value` | Getter and setter `NoThrow` | The interface member whose contract `HolderImplementer.Value` inherits. |
+| `HolderImplementer.Value` | Empty `InheritDoc` | An inherited contract found in an implemented interface, `IHolder`, that also declares a `Count` property with no contract. |
+| `HolderImplementer.Other` | Empty `InheritDoc` | An inherited contract that cannot be found: `Other` overrides nothing and implements no interface member, although its type implements `IHolder`. |
+| `HolderBase.Value` | Getter and setter `NoThrow` | The base member whose contract `HolderDerived.Value` inherits. |
+| `HolderDerived.Value` | Empty `InheritDoc` | An inherited contract found in the overridden property of a base class. |
+
 The name was chosen so that it cannot match a real assembly. Do not remove this file or change its contracts without updating the tests that depend on it.

@@ -130,6 +130,242 @@
               }
             ],
             "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.Holder",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": null,
+                "Signature": "Value",
+                "GetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              },
+              {
+                "InheritDoc": null,
+                "Signature": "ReadOnly",
+                "GetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": null
+              },
+              {
+                "InheritDoc": null,
+                "Signature": "Item(System.Int32)",
+                "GetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [
+                    {
+                      "Source": "Declared",
+                      "Condition": "index >= 0",
+                      "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
+                      "Description": "<paramref name=\"index\" /> is negative."
+                    }
+                  ],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.HolderInheriting",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Holder", "Signature": "Value" },
+                "Signature": "Value",
+                "GetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              },
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Target", "Signature": "Run" },
+                "Signature": "Run",
+                "GetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.HolderCycle",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "HolderCycle", "Signature": "Second" },
+                "Signature": "First",
+                "GetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              },
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "HolderCycle", "Signature": "First" },
+                "Signature": "Second",
+                "GetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.IHolder",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": null,
+                "Signature": "Value",
+                "GetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.HolderImplementer",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": {},
+                "Signature": "Value",
+                "GetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              },
+              {
+                "InheritDoc": {},
+                "Signature": "Other",
+                "GetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.HolderBase",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": null,
+                "Signature": "Value",
+                "GetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": true,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.HolderDerived",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": {},
+                "Signature": "Value",
+                "GetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "NoThrow": false,
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
           }
         ]
       }
