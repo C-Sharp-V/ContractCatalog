@@ -9,7 +9,8 @@ using CSharpV.Models;
 
 internal static class Sample
 {
-    public const string FormatVersion = "2.0";
+    public const string FormatVersion = "2.1";
+    public const string InvariantFreeFormatVersion = "2.0";
     public const string EmptyContract = "{}";
     public const string AssemblyName = "System.Runtime";
     public const string VersionName = "10.0.0.0";
@@ -24,11 +25,11 @@ internal static class Sample
         return Holder[0];
     }
 
-    public static string Envelope(string contractJson)
-        => $$"""{"FormatVersion":"{{FormatVersion}}","Contract":{{contractJson}}}""";
+    public static string Envelope(string contractJson, string formatVersion = FormatVersion)
+        => $$"""{"FormatVersion":"{{formatVersion}}","Contract":{{contractJson}}}""";
 
-    public static string Envelope(AssemblyContract contract)
-        => Envelope(JsonSerializer.Serialize(contract, DataModelJsonContext.Default.AssemblyContract));
+    public static string Envelope(AssemblyContract contract, string formatVersion = FormatVersion)
+        => Envelope(JsonSerializer.Serialize(contract, DataModelJsonContext.Default.AssemblyContract), formatVersion);
 
     public static string Lines(params ReadOnlySpan<string> lineList)
         => string.Join(Environment.NewLine, lineList) + Environment.NewLine;
@@ -52,10 +53,14 @@ internal static class Sample
         MethodContract Parse = new("Parse(System.String)", InheritDoc: null, new MemberContract([NotNull], [NotNegative], [new FullTypeName("System", "FormatException")], NoThrow: false));
         MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty);
         MethodContract Overload = new("Parse(System.ReadOnlySpan{System.Char})", InheritDoc: null, MemberContract.Empty with { NoThrow = true });
+        Invariant Ordered = new("MinValue < MaxValue", "Le minimum coûte moins de 1 €.", ConditionSource.Declared);
 
         return new AssemblyContract("0123456789ABCDEF",
                                     assemblyName,
                                     versionName,
-                                    [new NamespaceContract("System", [new TypeContract("System.Int32", [Parse, Inherited, Overload], []), new TypeContract("System.Int64", [Parse], [])])]);
+                                    [new NamespaceContract("System", [new TypeContract("System.Int32", [Ordered], [Parse, Inherited, Overload], []), new TypeContract("System.Int64", [], [Parse], [])])]);
     }
+
+    public static AssemblyContract CreateInvariantFreeContract()
+        => CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", [], [new MethodContract("ToString", InheritDoc: null, MemberContract.Empty)], [])])]);
 }

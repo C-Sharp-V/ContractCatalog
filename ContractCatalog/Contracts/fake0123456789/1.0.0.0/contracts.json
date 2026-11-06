@@ -1,5 +1,5 @@
 {
-  "FormatVersion": "2.0",
+  "FormatVersion": "2.1",
   "Contract": {
     "Hash": "",
     "Name": "fake0123456789",
@@ -366,6 +366,47 @@
                 }
               }
             ]
+          },
+          {
+            "Signature": "Fake0123456789.IBounded",
+            "Invariants": [
+              {
+                "Source": "Declared",
+                "Condition": "Capacity > 0",
+                "Description": "The capacity is positive."
+              }
+            ],
+            "Methods": [],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.Bounded",
+            "Invariants": [
+              {
+                "Source": "Declared",
+                "Condition": "Count >= 0",
+                "Description": "The count is not negative."
+              },
+              {
+                "Source": "Manual",
+                "Condition": "Count <= Capacity",
+                "Description": "The count doesn't exceed the capacity."
+              }
+            ],
+            "Methods": [],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.BoundedDerived",
+            "Invariants": [
+              {
+                "Source": "Declared",
+                "Condition": "Count < 10",
+                "Description": "The count is less than 10."
+              }
+            ],
+            "Methods": [],
+            "Properties": []
           }
         ]
       }

@@ -21,10 +21,13 @@ This assembly references the data model assembly as an ordinary package, which i
 The catalog contains:
 + Contracts for all supported assemblies, stored as binary data in embedded resources.
 + Query methods that enable a client to enumerate the assemblies of the catalog, and the namespaces, types, methods and properties of each assembly version.
-+ Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 3.0.
++ Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 4.0.
 + Query methods that enable a client to obtain, from information about a property or an indexer, a `PropertyContract` object as defined by the same version of the data model. In this document, "property" includes indexers.
++ Query methods that enable a client to obtain, from information about a type, the list of `Invariant` objects of that type, as defined by the same version of the data model.
 
-The catalog relies on a custom reader to get the contract from resources and create the `MethodContract` and `PropertyContract` objects.
+The catalog relies on a custom reader to get the contract from resources and create the `MethodContract`, `PropertyContract` and `Invariant` objects.
+
+The catalog doesn't return `TypeContract` objects: a client gets the invariants of a type, and the contract of each of its methods and properties, with separate queries. This way each part of a contract has exactly one query that returns it.
 
 A `MethodContract` or `PropertyContract` object may contain a reference to an inherited member in its `InheritDoc` member. This reference can be used to query the catalog again, recursively, until the final object is reached. This chain of queries can contain a cycle; it is the responsibility of the client to avoid it and stop querying the contract catalog.
 
@@ -63,7 +66,7 @@ Queries don't throw exceptions (after validating arguments) unless it is `OutOfM
 
 An analyzer using the contract catalog is expected to report these exceptions as errors during the build phase.
 
-When looking up an assembly name, case-insensitive ordinal comparison is used. When looking up a namespace, a type name, a method signature or a property signature, case-sensitive ordinal comparison is used.
+When looking up an assembly name, case-insensitive ordinal comparison is used. When looking up a namespace, a type name, a type signature, a method signature or a property signature, case-sensitive ordinal comparison is used.
 
 Lists of names returned by queries are sorted using ordinal comparison and don't contain duplicates, so that a client that generates files from them is deterministic.
 
@@ -100,6 +103,12 @@ The property table is a dictionary of `string` / `PropertyContract` with an entr
 
 The packer checks that full method signatures and full property signatures are unique within an assembly, methods and properties together (see the [Packer](#packer) section), so a string is never a key of both tables.
 
+The invariant table is a dictionary of `string` / `ImmutableArray<Invariant>` with an entry for each type in each namespace:
++ The key is the `Signature` member of the `TypeContract` object, `{Namespace}.{TypeName}`. This is the documentation comment ID of the type without its `T:` prefix.
++ The value is the `Invariants` member of the `TypeContract` object, in the same order. It can be empty.
+
+Every `TypeContract` object has an entry, whether it has invariants or not, so that the table tells a type with no invariant from a type that the catalog doesn't know. The packer checks that type signatures are unique within an assembly (see the [Packer](#packer) section), so no entry is replaced. Unlike the namespace table, the invariant table includes a `TypeContract` object whose `Signature` member doesn't start with `{Namespace}.`, which the packer prevents.
+
 The namespace list contains the `Namespace` member of each `NamespaceContract` object.
 
 The namespace table is a dictionary with an entry for each namespace of the namespace list:
@@ -110,9 +119,9 @@ The type name of a `TypeContract` object is its `Signature` member without the `
 
 The list of method signatures of a type contains the `Signature` member of each `MethodContract` object of all the `TypeContract` objects of the namespace with that type name. The list of property signatures of a type contains the `Signature` member of each `PropertyContract` object of the same `TypeContract` objects.
 
-Keys of the method table, of the property table and of the namespace table are compared using case-sensitive ordinal comparison. All lists are sorted using ordinal comparison and don't contain duplicates. A list can be empty: a `NamespaceContract` object can have no type, and a `TypeContract` object no method or no property.
+Keys of the method table, of the property table, of the invariant table and of the namespace table are compared using case-sensitive ordinal comparison. All lists of names are sorted using ordinal comparison and don't contain duplicates. Lists of invariants keep the order of the `TypeContract` object and are not sorted. A list can be empty: a `NamespaceContract` object can have no type, and a `TypeContract` object no invariant, no method or no property.
 
-The method table, the property table, the namespace list and the namespace table together are the tables of the `AssemblyContract` object. The tables are built completely before they are added to the dictionary of loaded resources, and are never modified afterward, so that a concurrent query never sees a partially filled table. If another thread has added tables for the same unique ID in the meantime, these tables are kept and used, and the new ones are discarded.
+The method table, the property table, the invariant table, the namespace list and the namespace table together are the tables of the `AssemblyContract` object. The tables are built completely before they are added to the dictionary of loaded resources, and are never modified afterward, so that a concurrent query never sees a partially filled table. If another thread has added tables for the same unique ID in the meantime, these tables are kept and used, and the new ones are discarded.
 
 ### Getting the Tables of an Assembly Version
 
@@ -215,11 +224,39 @@ The method looks up `fullMemberName` in the property table only: if it is the fu
 
 Note: the `InheritDoc` member of a `PropertyContract` object produced by ADPT always names a property, and the `InheritDoc` member of a `MethodContract` object always names a method, since ADPT skips the members that inherit the documentation of another kind of member. A client therefore follows the `InheritDoc` member of a property with `TryGetPropertyContract`, and that of a method with `TryGetMethodContract`.
 
+### TryGetTypeInvariants
+
+The invariants of a type are queried with the following method:
+
+`bool TryGetTypeInvariants(string assemblyName, Version version, string fullTypeSignature, out ImmutableArray<Invariant> invariantList)`
+
+`assemblyName` and `version` are validated as for `TryGetMethodContract`. `fullTypeSignature` must not be empty. If an argument is not valid, the method throws `ArgumentException`.
+
+The method gets the tables of the assembly version as specified in the [Getting the Tables of an Assembly Version](#getting-the-tables-of-an-assembly-version) section. At this point we have obtained the invariant table of the assembly, which is empty if its resource could not be loaded.
+
+`fullTypeSignature` can be obtained from the Roslyn documentation comment ID for the type by skipping the `T:` prefix (if the prefix is not stripped, the method will return `false`).
+
+Finally, the contract catalog looks up `fullTypeSignature` in the invariant table to get the list of invariants.
+
+If the type signature cannot be found, the method returns `false` and sets `invariantList` to an empty list.
+
+Otherwise, this method returns `true` and sets `invariantList` to the list found. This list is empty if the type has no invariant in the catalog. Each `Invariant` object holds a condition that is true for an instance of the type after any of its constructors returns, and before and after each call to one of its public methods or accessors.
+
+The list contains only the invariants declared for the type itself. An invariant of a base type, or of an interface the type implements, also holds for an instance of the type, but the catalog doesn't know the base types and interfaces of a type. It is the responsibility of the client to locate them and query the catalog again for each of them, possibly in another assembly.
+
+The following method is also available:
+
+`bool TryGetTypeInvariants(string assemblyName, Version version, FullTypeName fullTypeName, out ImmutableArray<Invariant> invariantList)`
+
+It takes a `FullTypeName` object instead of a `fullTypeSignature` and otherwise performs identically, the key in the invariant table being `{Namespace}.{TypeName}` built from the members of `fullTypeName`. Given a `fullTypeName` the client must determine which assembly and which version to use, with a call to `TryGetAssemblyVersionList` for that assembly.
+
+If `fullTypeName.IsValid` is `false` (which is the case for `FullTypeName.Empty`) the method throws `ArgumentException`.
+
 ### Enumeration
 
-The following members let a client enumerate the content of the catalog, for example to list the methods and properties that have a contract and then get the contract of each of them with `TryGetMethodContract` and `TryGetPropertyContract`. A client starts with `AssemblyNameList`, gets the versions of each assembly with `TryGetAssemblyVersionList`, then, for an assembly version, calls `TryGetNamespaceList`, `TryGetTypeNameList` for each namespace, and `TryGetMethodSignatureList` and `TryGetPropertySignatureList` for each type.
+The following members let a client enumerate the content of the catalog, for example to list the types, methods and properties that have a contract and then get the invariants of each type with `TryGetTypeInvariants`, and the contract of each method and property with `TryGetMethodContract` and `TryGetPropertyContract`. A client starts with `AssemblyNameList`, gets the versions of each assembly with `TryGetAssemblyVersionList`, then, for an assembly version, calls `TryGetNamespaceList`, `TryGetTypeNameList` for each namespace, and `TryGetMethodSignatureList` and `TryGetPropertySignatureList` for each type.
 
-These members return names only. `TryGetMethodContract` and `TryGetPropertyContract` remain the only way to get a contract.
+These members return names only. `TryGetTypeInvariants`, `TryGetMethodContract` and `TryGetPropertyContract` remain the only way to get a contract.
 
 #### AssemblyNameList
 
@@ -251,7 +288,9 @@ The method gets the tables of the assembly version as specified in the [Getting 
 
 If the namespace cannot be found, which is always the case if the tables are marked as not loaded, the method returns `false` and an empty list.
 
-Otherwise, the method returns `true` and sets `typeNameList` to the list of type names of the namespace. This list can be empty. It contains the types that have only methods, only properties, both or neither.
+Otherwise, the method returns `true` and sets `typeNameList` to the list of type names of the namespace. This list can be empty. It contains the types that have only methods, only properties, both or neither, with or without invariants.
+
+For each type name `{TypeName}` of the list, `TryGetTypeInvariants` returns `true` when called with the same assembly name and version, and the full type signature `{namespaceQualifiedName}.{TypeName}`. As for members, the catalog doesn't check the format of the names it lists: a client that calls the overload of `TryGetTypeInvariants` that takes a `FullTypeName` object must be prepared for an `ArgumentException` if the name is not valid, or use the overload that takes a full type signature.
 
 Note: as specified in the [data model][data-model-spec], containing types that come before the first generic one are represented as part of the namespace. For instance, the type nested in a non-generic type `Ns.Outer` is listed in the `Ns.Outer` namespace.
 
@@ -348,7 +387,7 @@ If there are remaining bytes not read in the array, the method throws `InvalidDa
 The packer is a tool run only during compilation of the contract catalog library. It has no help and only informational messages if an error occurs.
 
 It takes the following parameters:
-+ The path to a directory containing subdirectories as described in the [resources](#resources) section. These directories contain json files using the format described in the [Code Contract File Format][code-contract-format-spec] specification. The tool supports version 2.0 of this format, which holds a code contract that follows version 3.0 of the [data model][data-model-spec]. All files are expected to be included in the git repository. All assembly names must be unique when compared case-insensitively. All version subdirectories must be valid versions for a .NET assembly, with all four parts filled and in canonical form: each part is written in decimal with no sign, spaces or leading zeros, so that the directory name is identical to the string returned by `Version.ToString()` for that version. Each part must be between 0 and 65535, the range of the 16-bit values that assembly metadata uses to store a version.
++ The path to a directory containing subdirectories as described in the [resources](#resources) section. These directories contain json files using the format described in the [Code Contract File Format][code-contract-format-spec] specification. The tool supports versions 2.0 and 2.1 of this format. Version 2.0 holds a code contract that follows version 3.0 of the [data model][data-model-spec], and version 2.1 a code contract that follows version 4.0, which adds type invariants. The tool deserializes both with version 4.0 of the data model: a type of a version 2.0 file has no invariant, and a type of a version 2.1 file written without an `Invariants` member has none either. All files are expected to be included in the git repository. All assembly names must be unique when compared case-insensitively. All version subdirectories must be valid versions for a .NET assembly, with all four parts filled and in canonical form: each part is written in decimal with no sign, spaces or leading zeros, so that the directory name is identical to the string returned by `Version.ToString()` for that version. Each part must be between 0 and 65535, the range of the 16-bit values that assembly metadata uses to store a version.
 + The path to the resource directory where to write serialized files. Files are serialized using the [Reader Writer](#reader-writer) library, and are not expected to be included in the git repository.
 
 The packer exits with an error message if these arguments are not provided. Additional arguments are ignored.
@@ -358,8 +397,9 @@ Before starting to enumerate, the tool cleans up the destination directory by re
 The tool enumerates directories and subdirectories in the first path, and for each of them:
 + Looks for a file called `contracts.json`.
 + Deserializes the file using the `System.Text.Json` deserializer, as an envelope around an `AssemblyContract` object. Deserialization uses the rules found in the [Code Contract File Format][code-contract-format-spec] specification. The deserializer rejects a string that is not valid UTF-16, such as one with a lone surrogate, so all strings of the `AssemblyContract` object are valid UTF-16 and are written to the resource file unchanged.
-+ Checks that `FormatVersion` is 2.0 in the envelope and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
-+ Checks that all enum values are valid values as defined by their type, in the contracts of methods and of property accessors.
++ Checks that `FormatVersion` is 2.0 or 2.1 in the envelope, compared using ordinal comparison, and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
++ If `FormatVersion` is 2.0, checks that no `TypeContract` object has invariants, since version 3.0 of the data model has no `Invariants` member, and fails if one has.
++ Checks that all enum values are valid values as defined by their type, in the invariants of types and in the contracts of methods and of property accessors.
 + Checks that the version directory name is a valid version in canonical form.
 + Checks that `Name` and `Version` members of the `AssemblyContract` match their respective directory names.
 + Checks that the `Namespace` member of each `NamespaceContract` object is unique within their assembly.
@@ -379,9 +419,9 @@ Otherwise, the program exits with exit code 0 and no message.
 
 ## Test Contracts
 
-The `Contracts` directory contains, in addition to the contracts of real libraries, the contracts of a fake assembly named `fake0123456789`, version `1.0.0.0`. They are written by hand, not produced by ADPT, and describe cases that the contracts of real libraries don't contain, such as an inherited contract named explicitly, a cycle of inherited contracts, or an exception type that the client cannot resolve. Clients of the catalog, such as the C#V analyzer, test these cases by compiling an assembly with this name and version from source. The name is chosen so that it cannot match a real assembly.
+The `Contracts` directory contains, in addition to the contracts of real libraries, the contracts of a fake assembly named `fake0123456789`, version `1.0.0.0`. They are written by hand, not produced by ADPT, and describe cases that the contracts of real libraries don't contain, such as an inherited contract named explicitly, a cycle of inherited contracts, an exception type that the client cannot resolve, or a type with invariants. Clients of the catalog, such as the C#V analyzer, test these cases by compiling an assembly with this name and version from source. The name is chosen so that it cannot match a real assembly.
 
-These contracts are part of the catalog: they are packed and shipped like any other, and the `fake0123456789` directory must not be removed. Changing them breaks the tests of the clients that depend on them. The `README.md` file of the `Contracts` directory lists each method and each property and the case it covers.
+These contracts are part of the catalog: they are packed and shipped like any other, and the `fake0123456789` directory must not be removed. Changing them breaks the tests of the clients that depend on them. The `README.md` file of the `Contracts` directory lists each type with invariants, each method and each property, and the case it covers.
 
 ## Build Steps
 

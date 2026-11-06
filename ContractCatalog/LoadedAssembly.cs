@@ -34,6 +34,11 @@ internal sealed class LoadedAssembly
     public IReadOnlyDictionary<string, PropertyContract> PropertyTable { get; init; } = new Dictionary<string, PropertyContract>(StringComparer.Ordinal);
 
     /// <summary>
+    /// Gets the table that associates each type signature with the invariants of the type, which can be empty.
+    /// </summary>
+    public IReadOnlyDictionary<string, ImmutableArray<Invariant>> InvariantTable { get; init; } = new Dictionary<string, ImmutableArray<Invariant>>(StringComparer.Ordinal);
+
+    /// <summary>
     /// Gets the namespaces of the assembly version, sorted using ordinal comparison.
     /// </summary>
     public ImmutableArray<string> NamespaceList { get; init; } = [];

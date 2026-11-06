@@ -25,27 +25,27 @@ internal static class Sample
         return [.. Int32Bytes(Bytes.Length), .. Bytes, .. new byte[PaddingLength]];
     }
 
-    // The bytes of an assembly contract up to the signature of its only method, in its only type and namespace.
-    public static byte[] MethodPrefixBytes()
+    // The bytes of an assembly contract up to the signature of its only type, in its only namespace.
+    public static byte[] TypePrefixBytes()
         => [.. StringBytes(string.Empty),
             .. StringBytes(string.Empty),
             .. StringBytes(string.Empty),
             .. Int32Bytes(1),
             .. StringBytes("Ns"),
             .. Int32Bytes(1),
-            .. StringBytes("Ns.Type"),
+            .. StringBytes("Ns.Type"),];
+
+    // The bytes of an assembly contract up to the signature of its only method, in its only type and namespace, which has no invariant.
+    public static byte[] MethodPrefixBytes()
+        => [.. TypePrefixBytes(),
+            .. Int32Bytes(0),
             .. Int32Bytes(1),
             .. StringBytes("Method"),];
 
-    // The bytes of an assembly contract up to the signature of its only property, in its only type and namespace, which has no method.
+    // The bytes of an assembly contract up to the signature of its only property, in its only type and namespace, which has no invariant and no method.
     public static byte[] PropertyPrefixBytes()
-        => [.. StringBytes(string.Empty),
-            .. StringBytes(string.Empty),
-            .. StringBytes(string.Empty),
-            .. Int32Bytes(1),
-            .. StringBytes("Ns"),
-            .. Int32Bytes(1),
-            .. StringBytes("Ns.Type"),
+        => [.. TypePrefixBytes(),
+            .. Int32Bytes(0),
             .. Int32Bytes(0),
             .. Int32Bytes(1),
             .. StringBytes("Property"),];
@@ -70,8 +70,10 @@ internal static class Sample
         MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty with { NoThrow = true });
         PropertyContract Indexer = new("Item(System.Int32)", InheritDoc: null, new MemberContract([NotNull], [], [], NoThrow: true), SetterContract: null);
         PropertyContract Name = new("Name", new FullMemberName("System", "Object", "Name"), GetterContract: null, MemberContract.Empty);
-        TypeContract IntType = new("System.Int32", [Parse, Inherited], [Indexer, Name]);
-        TypeContract SmileType = new("System.Smile😀", [], []);
+        Invariant Positive = new("MaxValue > 0", "La valeur maximale coûte 1 €.", ConditionSource.Declared);
+        Invariant Ordered = new("MinValue < MaxValue", string.Empty, ConditionSource.Inferred);
+        TypeContract IntType = new("System.Int32", [Positive, Ordered], [Parse, Inherited], [Indexer, Name]);
+        TypeContract SmileType = new("System.Smile😀", [], [], []);
 
         return new AssemblyContract("0123456789ABCDEF",
                                     "System.Runtime",

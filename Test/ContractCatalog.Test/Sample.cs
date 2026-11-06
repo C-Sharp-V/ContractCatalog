@@ -24,6 +24,7 @@ internal static class Sample
     public const string ToStringSignature = "System.Int32.ToString";
     public const string NameSignature = "System.Int32.Name";
     public const string ItemSignature = "System.Int32.Item(System.Int32)";
+    public const string Int32Signature = "System.Int32";
     public const string MismatchedPropertySignature = "Other.Type.HiddenProperty";
     public const string FirstDuplicateSignature = "Ns.First.Method";
     public const string SecondDuplicateSignature = "Ns.Second.Method";
@@ -51,6 +52,10 @@ internal static class Sample
                                                                           [],
                                                                           [new FullTypeName("System", "InvalidOperationException")],
                                                                           NoThrow: false));
+
+    public static readonly Invariant Positive = new("MaxValue > 0", "La valeur maximale coûte 1 €.", ConditionSource.Declared);
+
+    public static readonly Invariant Ordered = new("MinValue < MaxValue", string.Empty, ConditionSource.Manual);
 
     public static readonly PropertyContract Item = new("Item(System.Int32)", new FullMemberName("System", "Object", "Item(System.Int32)"), MemberContract.Empty, SetterContract: null);
 
@@ -120,25 +125,25 @@ internal static class Sample
     }
 
     private static AssemblyContract CreateRuntimeContract(string version)
-        => new(string.Empty, RuntimeName, version, [new NamespaceContract("System", [new TypeContract("System.Int32", [Parse, Inherited], [Name, Item])])]);
+        => new(string.Empty, RuntimeName, version, [new NamespaceContract("System", [new TypeContract(Int32Signature, [Positive, Ordered], [Parse, Inherited], [Name, Item])])]);
 
     private static AssemblyContract CreateSingleMethodContract(string assemblyName, string typeSignature)
     {
         MethodContract Method = new("Method", InheritDoc: null, MemberContract.Empty with { NoThrow = true });
-        return new AssemblyContract(string.Empty, assemblyName, "1.0.0.0", [new NamespaceContract("Ns", [new TypeContract(typeSignature, [Method], [])])]);
+        return new AssemblyContract(string.Empty, assemblyName, "1.0.0.0", [new NamespaceContract("Ns", [new TypeContract(typeSignature, [], [Method], [])])]);
     }
 
     // Namespaces and types are listed out of order and more than once, so that the lists must be sorted and merged.
     // The type signatures 'Other.Type' and 'A.' are not in their namespace 'A', and are left out of the namespace table.
-    // Zeta.Gamma has only properties.
+    // Zeta.Gamma has only properties. Other.Type is the only type with an invariant.
     private static AssemblyContract CreateEnumerationContract()
     {
         NamespaceContract[] NamespaceList =
         [
-            new("Zeta", [new TypeContract("Zeta.Beta", [CreateMethod("Second"), CreateMethod("First")], [CreateProperty("Size")]), new TypeContract("Zeta.alpha", [], [])]),
-            new("A.B", [new TypeContract("A.B.C", [CreateMethod("FromAB")], [])]),
-            new("A", [new TypeContract("A.B.C", [CreateMethod("FromA")], [CreateProperty("PropertyFromA")]), new TypeContract("Other.Type", [CreateMethod("Hidden")], [CreateProperty("HiddenProperty")]), new TypeContract("A.", [CreateMethod("Edge")], [])]),
-            new("Zeta", [new TypeContract("Zeta.Beta", [CreateMethod("First"), CreateMethod("Third")], [CreateProperty("Count"), CreateProperty("Size")]), new TypeContract("Zeta.Alpha", [], []), new TypeContract("Zeta.Gamma", [], [CreateProperty("Item(System.Int32)")])]),
+            new("Zeta", [new TypeContract("Zeta.Beta", [], [CreateMethod("Second"), CreateMethod("First")], [CreateProperty("Size")]), new TypeContract("Zeta.alpha", [], [], [])]),
+            new("A.B", [new TypeContract("A.B.C", [], [CreateMethod("FromAB")], [])]),
+            new("A", [new TypeContract("A.B.C", [], [CreateMethod("FromA")], [CreateProperty("PropertyFromA")]), new TypeContract("Other.Type", [Positive], [CreateMethod("Hidden")], [CreateProperty("HiddenProperty")]), new TypeContract("A.", [], [CreateMethod("Edge")], [])]),
+            new("Zeta", [new TypeContract("Zeta.Beta", [], [CreateMethod("First"), CreateMethod("Third")], [CreateProperty("Count"), CreateProperty("Size")]), new TypeContract("Zeta.Alpha", [], [], []), new TypeContract("Zeta.Gamma", [], [], [CreateProperty("Item(System.Int32)")])]),
             new("Empty.Ns", []),
         ];
 

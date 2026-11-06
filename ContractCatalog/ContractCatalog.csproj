@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.ContractCatalog</AssemblyName>
         <RootNamespace>CSharpV.Contracts.Catalog</RootNamespace>
-        <Version>2.0.1</Version>
+        <Version>3.0.0</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V Contracts Catalog</Title>
         <Description>A catalog of all contracts available to C#V components.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>2.0.1.7</AssemblyVersion>
-        <FileVersion>2.0.1.7</FileVersion>
+        <AssemblyVersion>3.0.0.8</AssemblyVersion>
+        <FileVersion>3.0.0.8</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -75,10 +75,10 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="3.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModel" Version="3.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="4.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions-Debug" Version="4.1.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModelExtensions" Version="4.1.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
     <ItemGroup>

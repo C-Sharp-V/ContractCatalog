@@ -6,7 +6,7 @@ Code contract files packed into the catalog when it is built, one per assembly a
 Contracts/<assembly name>/<assembly version>/contracts.json
 ```
 
-Each file uses the code contract file format version 2.0, and the version directory name is the assembly version with four parts, in canonical form. See the Packer section of the [specification](../../Doc/ContractCatalog-Specification.md). Files other than `contracts.json`, such as this one, are ignored by the packer.
+Each file uses the code contract file format version 2.0, or 2.1 if it has type invariants, and the version directory name is the assembly version with four parts, in canonical form. See the Packer section of the [specification](../../Doc/ContractCatalog-Specification.md). Files other than `contracts.json`, such as this one, are ignored by the packer.
 
 ## Test assembly `fake0123456789`
 
@@ -39,5 +39,15 @@ The properties and indexers below cover the same cases for the contracts of acce
 | `HolderImplementer.Other` | Empty `InheritDoc` | An inherited contract that cannot be found: `Other` overrides nothing and implements no interface member, although its type implements `IHolder`. |
 | `HolderBase.Value` | Getter and setter `NoThrow` | The base member whose contract `HolderDerived.Value` inherits. |
 | `HolderDerived.Value` | Empty `InheritDoc` | An inherited contract found in the overridden property of a base class. |
+
+The types below have invariants and no method or property contract. The catalog returns only the invariants declared for a type: the client combines them with those of its base types and of the interfaces it implements. The analyzer tests declare `Count` and `Capacity` as `int` properties, `Bounded` as a class that implements `IBounded`, and `BoundedDerived` as a class derived from `Bounded`.
+
+| Type | Invariants | Case tested |
+| ---- | ---------- | ----------- |
+| `IBounded` | `Capacity > 0` | The interface whose invariants hold for `Bounded` and `BoundedDerived`. |
+| `Bounded` | `Count >= 0` and `Count <= Capacity`, in that order | A type with several invariants, one of them on two properties, that also gets the invariants of an implemented interface. |
+| `BoundedDerived` | `Count < 10` | A type that also gets the invariants of its base class and, through it, of an interface. |
+
+Every other type has no invariant.
 
 The name was chosen so that it cannot match a real assembly. Do not remove this file or change its contracts without updating the tests that depend on it.

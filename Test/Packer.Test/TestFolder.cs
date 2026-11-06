@@ -36,8 +36,8 @@ internal sealed class TestFolder : IDisposable
     public string WriteEnvelope(string assemblyName, string versionName, string envelope)
         => WriteSourceText(assemblyName, versionName, Program.ContractFileName, envelope);
 
-    public string WriteContract(AssemblyContract contract)
-        => WriteEnvelope(contract.Name, contract.Version, Sample.Envelope(contract));
+    public string WriteContract(AssemblyContract contract, string formatVersion = Sample.FormatVersion)
+        => WriteEnvelope(contract.Name, contract.Version, Sample.Envelope(contract, formatVersion));
 
     public string GetResourceFilePath(string assemblyName, string versionName)
         => Path.Combine(ResourcePath, assemblyName, versionName, Program.ResourceFileName);

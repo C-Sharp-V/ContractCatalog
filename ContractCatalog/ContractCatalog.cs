@@ -7,7 +7,7 @@ using System.Threading;
 using CSharpV.Models;
 
 /// <summary>
-/// Provides the code contracts of the methods and properties of the assemblies the catalog supports.
+/// Provides the code contracts of the types, methods and properties of the assemblies the catalog supports.
 /// </summary>
 public static partial class ContractCatalog
 {
@@ -139,6 +139,48 @@ public static partial class ContractCatalog
         string FullMemberSignature = StringFormatHelper.ToFullMemberSignature(fullMemberName);
 
         return TryFindPropertyContract(GetUniqueId(assemblyName, version), FullMemberSignature, out propertyContract);
+    }
+
+    /// <summary>
+    /// Gets the invariants of a type in a version of an assembly. Invariants of its base types and of the interfaces it implements are not included.
+    /// </summary>
+    /// <param name="assemblyName">The name of the assembly, compared without regard to case.</param>
+    /// <param name="version">The version of the assembly, with four parts.</param>
+    /// <param name="fullTypeSignature">The documentation comment ID of the type, without its <c>T:</c> prefix.</param>
+    /// <param name="invariantList">Upon return, the invariants of the type, which can be empty, or an empty list if the type is not found.</param>
+    /// <returns><see langword="true"/> if the catalog knows the type, even if it has no invariant; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="assemblyName"/>, <paramref name="version"/> or <paramref name="fullTypeSignature"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="assemblyName"/> or <paramref name="fullTypeSignature"/> is empty, or <paramref name="version"/> doesn't have four parts each between 0 and 65535.</exception>
+    public static bool TryGetTypeInvariants(string assemblyName, Version version, string fullTypeSignature, out ImmutableArray<Invariant> invariantList)
+    {
+        ValidateAssemblyName(assemblyName);
+        ValidateVersion(version);
+        ArgumentNullException.ThrowIfNull(fullTypeSignature);
+
+        return fullTypeSignature.Length == 0
+            ? throw new ArgumentException("The full type signature is empty.", nameof(fullTypeSignature))
+            : TryFindTypeInvariants(GetUniqueId(assemblyName, version), fullTypeSignature, out invariantList);
+    }
+
+    /// <summary>
+    /// Gets the invariants of a type in a version of an assembly, for example to get those of a base type. Invariants of its base types and of the interfaces it implements are not included.
+    /// </summary>
+    /// <param name="assemblyName">The name of the assembly, compared without regard to case.</param>
+    /// <param name="version">The version of the assembly, with four parts.</param>
+    /// <param name="fullTypeName">The full name of the type.</param>
+    /// <param name="invariantList">Upon return, the invariants of the type, which can be empty, or an empty list if the type is not found.</param>
+    /// <returns><see langword="true"/> if the catalog knows the type, even if it has no invariant; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="assemblyName"/>, <paramref name="version"/> or <paramref name="fullTypeName"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="assemblyName"/> is empty, <paramref name="version"/> doesn't have four parts each between 0 and 65535, or <paramref name="fullTypeName"/> is not valid, as is the case for <see cref="FullTypeName.Empty"/>.</exception>
+    public static bool TryGetTypeInvariants(string assemblyName, Version version, FullTypeName fullTypeName, out ImmutableArray<Invariant> invariantList)
+    {
+        ValidateAssemblyName(assemblyName);
+        ValidateVersion(version);
+
+        // This call also validates fullTypeName, with the same parameter name.
+        string FullTypeSignature = StringFormatHelper.ToFullTypeName(fullTypeName);
+
+        return TryFindTypeInvariants(GetUniqueId(assemblyName, version), FullTypeSignature, out invariantList);
     }
 
     /// <summary>

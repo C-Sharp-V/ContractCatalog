@@ -58,15 +58,25 @@ internal static partial class Program
             return false;
         }
 
-        if (!string.Equals(FormatVersion, ContractEnvelope.CurrentFormatVersion, StringComparison.Ordinal))
+        if (!IsSupportedFormatVersion(FormatVersion))
         {
             error.WriteLine($"File '{path}' has unsupported format version '{FormatVersion}'.");
             return false;
         }
 
+        return TryDeserializeContract(path, ContractBytes, error, out contract) &&
+               TryCheckInvariantsSupported(path, FormatVersion, contract, error);
+    }
+
+    private static bool IsSupportedFormatVersion(string formatVersion)
+        => string.Equals(formatVersion, ContractEnvelope.InvariantFreeFormatVersion, StringComparison.Ordinal) ||
+           string.Equals(formatVersion, ContractEnvelope.CurrentFormatVersion, StringComparison.Ordinal);
+
+    private static bool TryDeserializeContract(string path, byte[] contractBytes, TextWriter error, out AssemblyContract contract)
+    {
         try
         {
-            AssemblyContract? Deserialized = JsonSerializer.Deserialize(ContractBytes, DataModelJsonContext.Default.AssemblyContract);
+            AssemblyContract? Deserialized = JsonSerializer.Deserialize(contractBytes, DataModelJsonContext.Default.AssemblyContract);
             Debug.Assert(Deserialized is not null, "The envelope only accepts a JSON object as the contract, and an object is never deserialized to null.");
 
             contract = Deserialized;
@@ -75,6 +85,7 @@ internal static partial class Program
         catch (JsonException args)
         {
             error.WriteLine($"File '{path}' cannot be deserialized: {args.Message}");
+            contract = AssemblyContract.Empty;
             return false;
         }
     }

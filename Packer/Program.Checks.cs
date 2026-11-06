@@ -52,6 +52,22 @@ internal static partial class Program
                TryCheckUniqueSignatures(path, contract, error);
     }
 
+    // Version 3.0 of the data model, which the invariant-free format version follows, has no Invariants member.
+    private static bool TryCheckInvariantsSupported(string path, string formatVersion, AssemblyContract contract, TextWriter error)
+    {
+        if (!string.Equals(formatVersion, ContractEnvelope.InvariantFreeFormatVersion, StringComparison.Ordinal))
+            return true;
+
+        foreach (TypeContract Type in GetTypes(contract))
+            if (Type.Invariants.Length > 0)
+            {
+                error.WriteLine($"File '{path}' has format version '{formatVersion}', which doesn't support the invariants of the type '{Type.Signature}'.");
+                return false;
+            }
+
+        return true;
+    }
+
     private static bool TryCheckConditionSources(string path, AssemblyContract contract, TextWriter error)
     {
         foreach (ConditionSource Source in GetConditionSources(contract))
@@ -179,6 +195,10 @@ internal static partial class Program
 
     private static IEnumerable<ConditionSource> GetConditionSources(AssemblyContract contract)
     {
+        foreach (TypeContract Type in GetTypes(contract))
+            foreach (Invariant Item in Type.Invariants)
+                yield return Item.Source;
+
         foreach (MemberContract Member in GetMemberContracts(contract))
         {
             foreach (Precondition Item in Member.Preconditions)

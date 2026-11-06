@@ -65,6 +65,11 @@ internal static partial class ContractSerializer
     {
         string Signature = ReadString(data, ref position, nameof(TypeContract), nameof(TypeContract.Signature));
 
+        int InvariantCount = ReadCount(data, ref position, nameof(TypeContract), nameof(TypeContract.Invariants));
+        ImmutableArray<Invariant>.Builder InvariantList = ImmutableArray.CreateBuilder<Invariant>();
+        for (int i = 0; i < InvariantCount; i++)
+            InvariantList.Add(ReadInvariant(data, ref position));
+
         int MethodCount = ReadCount(data, ref position, nameof(TypeContract), nameof(TypeContract.Methods));
         ImmutableArray<MethodContract>.Builder MethodList = ImmutableArray.CreateBuilder<MethodContract>();
         for (int i = 0; i < MethodCount; i++)
@@ -75,7 +80,16 @@ internal static partial class ContractSerializer
         for (int i = 0; i < PropertyCount; i++)
             PropertyList.Add(ReadPropertyContract(data, ref position));
 
-        return new TypeContract(Signature, MethodList.ToImmutable(), PropertyList.ToImmutable());
+        return new TypeContract(Signature, InvariantList.ToImmutable(), MethodList.ToImmutable(), PropertyList.ToImmutable());
+    }
+
+    private static Invariant ReadInvariant(byte[] data, ref int position)
+    {
+        string Condition = ReadString(data, ref position, nameof(Invariant), nameof(Invariant.Condition));
+        string Description = ReadString(data, ref position, nameof(Invariant), nameof(Invariant.Description));
+        ConditionSource Source = ReadConditionSource(data, ref position, nameof(Invariant), nameof(Invariant.Source));
+
+        return new Invariant(Condition, Description, Source);
     }
 
     private static MethodContract ReadMethodContract(byte[] data, ref int position)

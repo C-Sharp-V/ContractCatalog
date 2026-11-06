@@ -2,6 +2,7 @@ namespace CSharpV.Contracts.Catalog;
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.IO;
 using CSharpV.Models;
 
@@ -39,6 +40,18 @@ public static partial class ContractCatalog
         }
 
         propertyContract = PropertyContract.Empty;
+        return false;
+    }
+
+    private static bool TryFindTypeInvariants(string uniqueId, string fullTypeSignature, out ImmutableArray<Invariant> invariantList)
+    {
+        if (GetLoadedAssembly(uniqueId).InvariantTable.TryGetValue(fullTypeSignature, out ImmutableArray<Invariant> Found))
+        {
+            invariantList = Found;
+            return true;
+        }
+
+        invariantList = [];
         return false;
     }
 

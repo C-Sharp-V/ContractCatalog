@@ -15,6 +15,7 @@ public static partial class ContractCatalog
     {
         Dictionary<string, MethodContract> MethodTable = new(StringComparer.Ordinal);
         Dictionary<string, PropertyContract> PropertyTable = new(StringComparer.Ordinal);
+        Dictionary<string, ImmutableArray<Invariant>> InvariantTable = new(StringComparer.Ordinal);
         Dictionary<string, Dictionary<string, (SortedSet<string> MethodSet, SortedSet<string> PropertySet)>> SignatureSetTable = new(StringComparer.Ordinal);
 
         foreach (NamespaceContract Namespace in contract.Namespaces)
@@ -25,6 +26,9 @@ public static partial class ContractCatalog
             {
                 AddMethods(MethodTable, Type);
                 AddProperties(PropertyTable, Type);
+
+                // The packer checks that type signatures are unique within an assembly, so no entry is replaced.
+                InvariantTable[Type.Signature] = Type.Invariants;
 
                 if (TryGetTypeName(Namespace.Namespace, Type.Signature, out string TypeName))
                     AddMemberSignatures(TypeTable, TypeName, Type);
@@ -38,6 +42,7 @@ public static partial class ContractCatalog
             IsLoaded = true,
             MethodTable = MethodTable,
             PropertyTable = PropertyTable,
+            InvariantTable = InvariantTable,
             NamespaceList = ToSortedList(SignatureSetTable.Keys),
             NamespaceTable = CreateNamespaceTable(SignatureSetTable),
         };

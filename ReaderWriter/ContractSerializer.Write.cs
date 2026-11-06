@@ -53,6 +53,10 @@ internal static partial class ContractSerializer
     {
         WriteString(stream, typeContract.Signature, ref length);
 
+        WriteInt32(stream, typeContract.Invariants.Length, ref length);
+        foreach (Invariant Item in typeContract.Invariants)
+            WriteInvariant(stream, Item, ref length);
+
         WriteInt32(stream, typeContract.Methods.Length, ref length);
         foreach (MethodContract Item in typeContract.Methods)
             WriteMethodContract(stream, Item, ref length);
@@ -60,6 +64,13 @@ internal static partial class ContractSerializer
         WriteInt32(stream, typeContract.Properties.Length, ref length);
         foreach (PropertyContract Item in typeContract.Properties)
             WritePropertyContract(stream, Item, ref length);
+    }
+
+    private static void WriteInvariant(Stream stream, Invariant invariant, ref int length)
+    {
+        WriteString(stream, invariant.Condition, ref length);
+        WriteString(stream, invariant.Description, ref length);
+        WriteConditionSource(stream, invariant.Source, ref length);
     }
 
     private static void WriteMethodContract(Stream stream, MethodContract methodContract, ref int length)
