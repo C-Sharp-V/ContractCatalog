@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.ContractCatalog</AssemblyName>
         <RootNamespace>CSharpV.Contracts.Catalog</RootNamespace>
-        <Version>3.0.1</Version>
+        <Version>3.0.2</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V Contracts Catalog</Title>
         <Description>A catalog of all contracts available to C#V components.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>3.0.1.9</AssemblyVersion>
-        <FileVersion>3.0.1.9</FileVersion>
+        <AssemblyVersion>3.0.2.10</AssemblyVersion>
+        <FileVersion>3.0.2.10</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 

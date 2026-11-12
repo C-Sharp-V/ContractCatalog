@@ -1,5 +1,5 @@
 @echo off
-rem Runs adpt over the documentation files of the libraries covered by the catalog, and updates their code contracts in ContractCatalog\Contracts.
+rem Runs adpt over the documentation files of the libraries covered by the catalog, the .NET runtime and the package libraries listed below, and updates their code contracts in ContractCatalog\Contracts.
 rem Each documentation file is converted into Contracts\<assembly name>\<assembly version>\contracts.json. adpt updates an existing contract rather than replacing it, and writes the same file when the documentation is the same, so running this file again changes nothing until a library is updated.
 rem Only documentation files with the assembly of the same name next to them are converted, since the version of that assembly gives the name of the version directory.
 rem adpt is the command of the C-Sharp-V.AdptCommand dotnet tool, installed globally. Set ADPT to the path of another executable to use it instead.
@@ -28,6 +28,11 @@ if "%RUNTIMEDOCDIR%"=="" (
 )
 call :ProcessDirectory "%RUNTIMEDOCDIR%"
 
+rem Libraries of packages that clients reference with an older version than the runtime, for example on netstandard2.0. Each line gives the package id, its version and the target framework of its library.
+if "%NUGET_PACKAGES%"=="" (set "PACKAGEROOT=%USERPROFILE%\.nuget\packages") else (set "PACKAGEROOT=%NUGET_PACKAGES%")
+call :ProcessPackage system.collections.immutable 8.0.0 netstandard2.0
+call :ProcessPackage system.text.json 8.0.6 netstandard2.0
+
 del "%BACKUP%" 2>nul
 echo.
 echo %ADDED% added, %UPDATED% updated, %UNCHANGED% unchanged, %FAILED% failed.
@@ -39,6 +44,16 @@ rem Directories are sorted as versions, so that 10.0 comes after 9.0. Preview re
 set "PACKDIR=%ProgramFiles%\dotnet\packs\Microsoft.NETCore.App.Ref"
 set "RUNTIMEDOCDIR="
 for /f "delims=" %%D in ('powershell -NoProfile -Command "$Pack = Get-ChildItem -Directory -LiteralPath $env:PACKDIR -ErrorAction SilentlyContinue | Where-Object { $_.Name -as [version] } | Sort-Object { [version]$_.Name } | Select-Object -Last 1; if ($Pack) { $Version = [version]$Pack.Name; Join-Path $Pack.FullName ('ref\net' + $Version.Major + '.' + $Version.Minor) }"') do set "RUNTIMEDOCDIR=%%D"
+exit /b 0
+
+:ProcessPackage
+set "PACKAGEDOCDIR=%PACKAGEROOT%\%~1\%~2\lib\%~3"
+if not exist "%PACKAGEDOCDIR%" (
+    set /a FAILED+=1
+    echo Package %~1 %~2 not found in "%PACKAGEROOT%". Restore it, for example by building a project that references it.
+    exit /b 0
+)
+call :ProcessDirectory "%PACKAGEDOCDIR%"
 exit /b 0
 
 :ProcessDirectory
