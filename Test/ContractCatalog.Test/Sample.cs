@@ -64,13 +64,9 @@ internal static class Sample
     // An assembly with a single resource, unknown to ResourceAssembly, to check that the list of resources can be read again.
     public static readonly TestResourceAssembly OtherResourceAssembly = CreateOtherResourceAssembly();
 
-    // A null literal is reported by the analyzers, as dead code or as a null passed to a non-nullable parameter; a null of unknown origin is not.
     public static T CreateNull<T>()
         where T : class
-    {
-        T[] Holder = new T[1];
-        return Holder[0];
-    }
+        => null!;
 
     private static TestResourceAssembly CreateResourceAssembly()
     {

@@ -9,14 +9,14 @@
 
         <AssemblyName>CSharpV.ContractCatalog.Packer</AssemblyName>
         <RootNamespace>CSharpV.Contracts.Catalog.Packer</RootNamespace>
-        <Version>1.0.1</Version>
+        <Version>1.0.2</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Description>Generates the resource files of the C#V contracts catalog.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>1.0.1.2</AssemblyVersion>
-        <FileVersion>1.0.1.2</FileVersion>
+        <AssemblyVersion>1.0.2.3</AssemblyVersion>
+        <FileVersion>1.0.2.3</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>
         <IsPackable>false</IsPackable>
 
@@ -58,8 +58,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="5.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.DataModel" Version="5.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="6.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="6.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
     </ItemGroup>
 
     <ItemGroup>
