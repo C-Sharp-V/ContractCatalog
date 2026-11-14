@@ -324,13 +324,35 @@ internal class RunTest
         Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the invalid condition source '{Source}'.")));
     }
 
-    [Test]
-    public void TestPackInvariantFreeFormatVersion()
+    [TestCase("Methods", "Contract")]
+    [TestCase("Properties", "GetterContract")]
+    [TestCase("Properties", "SetterContract")]
+    public void TestInvalidThrowBehavior(string memberListName, string contractName)
     {
-        AssemblyContract Contract = Sample.CreateInvariantFreeContract();
+        const string Behavior = "7";
+
+        string Contract = $$$"""{"Namespaces":[{"Types":[{"{{{memberListName}}}":[{"{{{contractName}}}":{"ThrowBehavior":{{{Behavior}}}}}]}]}]}""";
 
         using TestFolder Folder = new();
-        _ = Folder.WriteContract(Contract, Sample.InvariantFreeFormatVersion);
+        string ContractPath = Folder.WriteEnvelope(Sample.AssemblyName, Sample.VersionName, Sample.Envelope(Contract));
+
+        int Code = Sample.Run(Folder, out string ErrorText);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
+        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' contains the invalid throw behavior '{Behavior}'.")));
+    }
+
+    [Test]
+    public void TestPackInheritedAndLocalContract()
+    {
+        MemberContract LocalContract = new([], [], [new FullTypeName("System", "IOException")], ThrowBehavior.MayThrow);
+        MethodContract Method = new("Run", FullMemberName.Empty, LocalContract);
+        PropertyContract Property = new("Value", FullMemberName.Empty, GetterContract: null, MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow });
+        AssemblyContract Contract = Sample.CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", [], [Method], [Property])])]);
+
+        using TestFolder Folder = new();
+        _ = Folder.WriteContract(Contract);
 
         int Code = Sample.Run(Folder, out string ErrorText);
 
@@ -338,19 +360,6 @@ internal class RunTest
         Assert.That(Code, Is.EqualTo(Program.SuccessExitCode));
         Assert.That(ErrorText, Is.Empty);
         Assert.That(ReadResource(Folder, Contract), Is.EqualTo(Contract));
-    }
-
-    [Test]
-    public void TestInvariantsInInvariantFreeFormatVersion()
-    {
-        using TestFolder Folder = new();
-        string ContractPath = Folder.WriteContract(Sample.CreateContract(), Sample.InvariantFreeFormatVersion);
-
-        int Code = Sample.Run(Folder, out string ErrorText);
-
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Code, Is.EqualTo(Program.ErrorExitCode));
-        Assert.That(ErrorText, Is.EqualTo(Sample.Lines($"File '{ContractPath}' has format version '{Sample.InvariantFreeFormatVersion}', which doesn't support the invariants of the type 'System.Int32'.")));
     }
 
     [TestCase("10.0.0")]

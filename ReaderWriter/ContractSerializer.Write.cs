@@ -128,7 +128,7 @@ internal static partial class ContractSerializer
         foreach (FullTypeName Item in memberContract.Exceptions)
             WriteFullTypeName(stream, Item, ref length);
 
-        WriteBoolean(stream, memberContract.NoThrow, ref length);
+        WriteThrowBehavior(stream, memberContract.ThrowBehavior, ref length);
     }
 
     private static void WritePrecondition(Stream stream, Precondition precondition, ref int length)
@@ -162,8 +162,8 @@ internal static partial class ContractSerializer
     private static void WriteConditionSource(Stream stream, ConditionSource value, ref int length)
         => WriteInt32(stream, (int)value, ref length);
 
-    private static void WriteBoolean(Stream stream, bool value, ref int length)
-        => WriteInt32(stream, value ? 1 : 0, ref length);
+    private static void WriteThrowBehavior(Stream stream, ThrowBehavior value, ref int length)
+        => WriteInt32(stream, (int)value, ref length);
 
     private static void WriteString(Stream stream, string value, ref int length)
     {

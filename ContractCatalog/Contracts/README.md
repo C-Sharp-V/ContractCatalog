@@ -6,7 +6,7 @@ Code contract files packed into the catalog when it is built, one per assembly a
 Contracts/<assembly name>/<assembly version>/contracts.json
 ```
 
-Each file uses the code contract file format version 2.0, or 2.1 if it has type invariants, and the version directory name is the assembly version with four parts, in canonical form. See the Packer section of the [specification](../../Doc/ContractCatalog-Specification.md). Files other than `contracts.json`, such as this one, are ignored by the packer.
+Each file uses the code contract file format version 3.0, and the version directory name is the assembly version with four parts, in canonical form. See the Packer section of the [specification](../../Doc/ContractCatalog-Specification.md). Files other than `contracts.json`, such as this one, are ignored by the packer.
 
 ## Test assembly `fake0123456789`
 
@@ -39,6 +39,19 @@ The properties and indexers below cover the same cases for the contracts of acce
 | `HolderImplementer.Other` | Empty `InheritDoc` | An inherited contract that cannot be found: `Other` overrides nothing and implements no interface member, although its type implements `IHolder`. |
 | `HolderBase.Value` | Getter and setter `NoThrow` | The base member whose contract `HolderDerived.Value` inherits. |
 | `HolderDerived.Value` | Empty `InheritDoc` | An inherited contract found in the overridden property of a base class. |
+
+In the tables above, `NoThrow` is the `ThrowBehavior.NoThrow` value of a contract, and a member that inherits its contract has an empty local contract. The members below inherit a contract and complete it with a local contract, which the client combines with the inherited one as specified in the *Inherited Contracts* section of the data model specification. They all inherit the contract of a member of `Completed`, named explicitly. The analyzer tests declare `Run` and the methods of `Completing` as methods that take a `string` named `value` and return an `int`, and both `Value` properties as `int` properties with a `get` and a `set` accessor.
+
+| Member | Contract | Case tested |
+| ------ | -------- | ----------- |
+| `Completed.Run(string)` | `MayThrow`, with a precondition that throws `ArgumentNullException`, the postcondition `result >= 0` and the exception `InvalidOperationException` | The method whose contract the methods of `Completing` inherit. |
+| `Completing.AddException(string)` | Local exception `FormatException`, `Unspecified` | A local exception added to the inherited one. The effective contract keeps the inherited precondition and postcondition, has both exceptions and is `MayThrow`. |
+| `Completing.RemoveExceptions(string)` | Local `NoThrow` | A local `NoThrow` that removes the inherited exception. The effective contract keeps the inherited precondition and postcondition, has no exception and is `NoThrow`. |
+| `Completing.ReplacePreconditions(string)` | Local precondition `value.Length > 0` that throws `ArgumentException` | Local preconditions that replace the inherited one. |
+| `Completing.RemovePreconditions(string)` | Local precondition `true` that throws `ArgumentException` | A precondition that always holds, which removes all inherited preconditions. |
+| `Completing.AddPostcondition(string)` | Local postcondition `result < 100` | A local postcondition that follows the inherited one. |
+| `Completed.Value` | Getter `MayThrow` with the exception `InvalidOperationException`, setter `NoThrow` with a precondition `value >= 0` that throws `ArgumentOutOfRangeException` | The property whose contract `Completing.Value` inherits. |
+| `Completing.Value` | No getter contract, setter `MayThrow` with the local exception `InvalidOperationException` | A `null` accessor contract, handled as an empty local contract: the getter has the inherited contract. A local `MayThrow` that replaces an inherited `NoThrow`: the setter keeps the inherited precondition and can throw `InvalidOperationException`. |
 
 The types below have invariants and no method or property contract. The catalog returns only the invariants declared for a type: the client combines them with those of its base types and of the interfaces it implements. The analyzer tests declare `Count` and `Capacity` as `int` properties, `Bounded` as a class that implements `IBounded`, and `BoundedDerived` as a class derived from `Bounded`.
 

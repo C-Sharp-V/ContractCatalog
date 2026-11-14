@@ -37,7 +37,7 @@ internal static partial class Program
 
     private static bool TryCheckContract(string path, string versionPath, string assemblyName, string versionName, AssemblyContract contract, TextWriter error)
     {
-        if (!TryCheckConditionSources(path, contract, error))
+        if (!TryCheckConditionSources(path, contract, error) || !TryCheckThrowBehaviors(path, contract, error))
             return false;
 
         if (!IsCanonicalVersion(versionName))
@@ -52,16 +52,12 @@ internal static partial class Program
                TryCheckUniqueSignatures(path, contract, error);
     }
 
-    // Version 3.0 of the data model, which the invariant-free format version follows, has no Invariants member.
-    private static bool TryCheckInvariantsSupported(string path, string formatVersion, AssemblyContract contract, TextWriter error)
+    private static bool TryCheckThrowBehaviors(string path, AssemblyContract contract, TextWriter error)
     {
-        if (!string.Equals(formatVersion, ContractEnvelope.InvariantFreeFormatVersion, StringComparison.Ordinal))
-            return true;
-
-        foreach (TypeContract Type in GetTypes(contract))
-            if (Type.Invariants.Length > 0)
+        foreach (MemberContract Member in GetMemberContracts(contract))
+            if (!Enum.IsDefined(Member.ThrowBehavior))
             {
-                error.WriteLine($"File '{path}' has format version '{formatVersion}', which doesn't support the invariants of the type '{Type.Signature}'.");
+                error.WriteLine($"File '{path}' contains the invalid throw behavior '{(int)Member.ThrowBehavior}'.");
                 return false;
             }
 

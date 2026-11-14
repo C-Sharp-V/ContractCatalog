@@ -33,6 +33,10 @@ if "%NUGET_PACKAGES%"=="" (set "PACKAGEROOT=%USERPROFILE%\.nuget\packages") else
 call :ProcessPackage system.collections.immutable 8.0.0 netstandard2.0
 call :ProcessPackage system.text.json 8.0.6 netstandard2.0
 
+rem Libraries of C#V packages. The net10.0 library is used, since the netstandard2.0 one also documents polyfills, and both have the same assembly version.
+call :ProcessPackage c-sharp-v.datamodel 7.0.0 net10.0
+call :ProcessPackage c-sharp-v.datamodelextensions 5.0.0 net10.0
+
 del "%BACKUP%" 2>nul
 echo.
 echo %ADDED% added, %UPDATED% updated, %UNCHANGED% unchanged, %FAILED% failed.

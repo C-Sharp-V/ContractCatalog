@@ -10,14 +10,9 @@ using System.Text.Json;
 internal static class ContractEnvelope
 {
     /// <summary>
-    /// The version of the file format whose code contract follows version 3.0 of the data model, which has no type invariants.
+    /// The current version of the file format, and the only supported one, whose code contract follows version 7.0 of the data model.
     /// </summary>
-    internal const string InvariantFreeFormatVersion = "2.0";
-
-    /// <summary>
-    /// The current version of the file format, whose code contract follows version 4.0 of the data model.
-    /// </summary>
-    internal const string CurrentFormatVersion = "2.1";
+    internal const string CurrentFormatVersion = "3.0";
 
     /// <summary>
     /// Reads an envelope.

@@ -60,7 +60,7 @@ internal class ContractSerializerTest
     {
         Precondition NotNull = new("c1", new FullTypeName("E1", "T1"), "d1", ConditionSource.Inferred);
         Postcondition NotNegative = new("c2", "d2", ConditionSource.Declared);
-        MethodContract Method = new("Method", new FullMemberName("I1", "I2", "I3"), new MemberContract([NotNull], [NotNegative], [new FullTypeName("E2", "T2")], NoThrow: true));
+        MethodContract Method = new("Method", new FullMemberName("I1", "I2", "I3"), new MemberContract([NotNull], [NotNegative], [new FullTypeName("E2", "T2")], ThrowBehavior.MayThrow));
         Invariant Bounded = new("c0", "d0", ConditionSource.Inferred);
         AssemblyContract Contract = new("H", "N", "V", [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [Bounded], [Method], [])])]);
         byte[] Expected = [.. Sample.StringBytes("H"),
@@ -93,7 +93,7 @@ internal class ContractSerializerTest
                            .. Sample.Int32Bytes(1),
                            .. Sample.StringBytes("E2"),
                            .. Sample.StringBytes("T2"),
-                           .. Sample.Int32Bytes(1),
+                           .. Sample.Int32Bytes(2),
                            .. Sample.Int32Bytes(0),];
 
         byte[] Data = Sample.Write(Contract, out int Length);
@@ -108,8 +108,8 @@ internal class ContractSerializerTest
     {
         Precondition NotNull = new("c1", new FullTypeName("E1", "T1"), "d1", ConditionSource.Inferred);
         Postcondition NotNegative = new("c2", "d2", ConditionSource.Declared);
-        MemberContract Getter = new([NotNull], [], [], NoThrow: true);
-        MemberContract Setter = new([], [NotNegative], [new FullTypeName("E2", "T2")], NoThrow: false);
+        MemberContract Getter = new([NotNull], [], [], ThrowBehavior.NoThrow);
+        MemberContract Setter = new([], [NotNegative], [new FullTypeName("E2", "T2")], ThrowBehavior.MayThrow);
         PropertyContract Property = new("Property", new FullMemberName("I1", "I2", "I3"), Getter, Setter);
         AssemblyContract Contract = new("H", "N", "V", [new NamespaceContract("Ns", [new TypeContract("Ns.Type", [], [], [Property])])]);
         byte[] Expected = [.. Sample.StringBytes("H"),
@@ -146,7 +146,7 @@ internal class ContractSerializerTest
                            .. Sample.Int32Bytes(1),
                            .. Sample.StringBytes("E2"),
                            .. Sample.StringBytes("T2"),
-                           .. Sample.Int32Bytes(0),];
+                           .. Sample.Int32Bytes(2),];
 
         byte[] Data = Sample.Write(Contract, out int Length);
 
@@ -325,9 +325,9 @@ internal class ContractSerializerTest
         AssertReadThrows(Data, "TypeContract.Properties: Negative count of items (-1).");
     }
 
-    [TestCase(2, "MemberContract.NoThrow: Invalid boolean value '2'.")]
-    [TestCase(-1, "MemberContract.NoThrow: Invalid boolean value '-1'.")]
-    public void TestReadInvalidBoolean(int value, string expectedMessage)
+    [TestCase(3, "MemberContract.ThrowBehavior: Invalid enum value '3'.")]
+    [TestCase(-1, "MemberContract.ThrowBehavior: Invalid enum value '-1'.")]
+    public void TestReadInvalidThrowBehavior(int value, string expectedMessage)
     {
         byte[] Data = [.. Sample.MethodPrefixBytes(), .. new byte[16], .. Sample.Int32Bytes(value)];
 

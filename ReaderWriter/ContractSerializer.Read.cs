@@ -132,12 +132,12 @@ internal static partial class ContractSerializer
         for (int i = 0; i < ExceptionCount; i++)
             ExceptionList.Add(ReadFullTypeName(data, ref position));
 
-        bool NoThrow = ReadBoolean(data, ref position, nameof(MemberContract), nameof(MemberContract.NoThrow));
+        ThrowBehavior ThrowBehavior = ReadThrowBehavior(data, ref position, nameof(MemberContract), nameof(MemberContract.ThrowBehavior));
 
         return new MemberContract(PreconditionList.ToImmutable(),
                                   PostconditionList.ToImmutable(),
                                   ExceptionList.ToImmutable(),
-                                  NoThrow);
+                                  ThrowBehavior);
     }
 
     private static Precondition ReadPrecondition(byte[] data, ref int position)
@@ -206,16 +206,13 @@ internal static partial class ContractSerializer
             : throw CreateException(typeName, memberName, $"Invalid enum value '{Value.ToString(CultureInfo.InvariantCulture)}'");
     }
 
-    private static bool ReadBoolean(byte[] data, ref int position, string typeName, string memberName)
+    private static ThrowBehavior ReadThrowBehavior(byte[] data, ref int position, string typeName, string memberName)
     {
         int Value = ReadInt32(data, ref position, typeName, memberName);
 
-        return Value switch
-        {
-            0 => false,
-            1 => true,
-            _ => throw CreateException(typeName, memberName, $"Invalid boolean value '{Value.ToString(CultureInfo.InvariantCulture)}'"),
-        };
+        return Enum.IsDefined(typeof(ThrowBehavior), Value)
+            ? (ThrowBehavior)Value
+            : throw CreateException(typeName, memberName, $"Invalid enum value '{Value.ToString(CultureInfo.InvariantCulture)}'");
     }
 
     private static string ReadString(byte[] data, ref int position, string typeName, string memberName)

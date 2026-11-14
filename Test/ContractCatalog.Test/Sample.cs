@@ -41,17 +41,20 @@ internal static class Sample
                                                       new MemberContract([new Precondition("s is not null", new FullTypeName("System", "ArgumentNullException"), "La valeur n'est pas nulle, é.", ConditionSource.Declared)],
                                                                          [new Postcondition("result >= int.MinValue", string.Empty, ConditionSource.Inferred)],
                                                                          [new FullTypeName("System", "FormatException")],
-                                                                         NoThrow: false));
+                                                                         ThrowBehavior.MayThrow));
 
-    public static readonly MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty);
+    // The local contract completes the inherited one, and the catalog returns it as stored.
+    public static readonly MethodContract Inherited = new("ToString",
+                                                          new FullMemberName("System", "Object", "ToString"),
+                                                          new MemberContract([], [], [new FullTypeName("System", "FormatException")], ThrowBehavior.MayThrow));
 
     public static readonly PropertyContract Name = new("Name",
                                                        InheritDoc: null,
-                                                       new MemberContract([], [new Postcondition("result is not null", string.Empty, ConditionSource.Declared)], [], NoThrow: true),
+                                                       new MemberContract([], [new Postcondition("result is not null", string.Empty, ConditionSource.Declared)], [], ThrowBehavior.NoThrow),
                                                        new MemberContract([new Precondition("value is not null", new FullTypeName("System", "ArgumentNullException"), "La valeur est nulle, é.", ConditionSource.Inferred)],
                                                                           [],
                                                                           [new FullTypeName("System", "InvalidOperationException")],
-                                                                          NoThrow: false));
+                                                                          ThrowBehavior.MayThrow));
 
     public static readonly Invariant Positive = new("MaxValue > 0", "La valeur maximale coûte 1 €.", ConditionSource.Declared);
 
@@ -125,7 +128,7 @@ internal static class Sample
 
     private static AssemblyContract CreateSingleMethodContract(string assemblyName, string typeSignature)
     {
-        MethodContract Method = new("Method", InheritDoc: null, MemberContract.Empty with { NoThrow = true });
+        MethodContract Method = new("Method", InheritDoc: null, MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow });
         return new AssemblyContract(string.Empty, assemblyName, "1.0.0.0", [new NamespaceContract("Ns", [new TypeContract(typeSignature, [], [Method], [])])]);
     }
 
@@ -147,10 +150,10 @@ internal static class Sample
     }
 
     private static MethodContract CreateMethod(string signature)
-        => new(signature, InheritDoc: null, MemberContract.Empty with { NoThrow = true });
+        => new(signature, InheritDoc: null, MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow });
 
     private static PropertyContract CreateProperty(string signature)
-        => new(signature, InheritDoc: null, MemberContract.Empty with { NoThrow = true }, SetterContract: null);
+        => new(signature, InheritDoc: null, MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow }, SetterContract: null);
 
     private static byte[] Serialize(AssemblyContract contract)
     {

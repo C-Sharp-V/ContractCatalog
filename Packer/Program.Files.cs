@@ -58,19 +58,14 @@ internal static partial class Program
             return false;
         }
 
-        if (!IsSupportedFormatVersion(FormatVersion))
+        if (!string.Equals(FormatVersion, ContractEnvelope.CurrentFormatVersion, StringComparison.Ordinal))
         {
             error.WriteLine($"File '{path}' has unsupported format version '{FormatVersion}'.");
             return false;
         }
 
-        return TryDeserializeContract(path, ContractBytes, error, out contract) &&
-               TryCheckInvariantsSupported(path, FormatVersion, contract, error);
+        return TryDeserializeContract(path, ContractBytes, error, out contract);
     }
-
-    private static bool IsSupportedFormatVersion(string formatVersion)
-        => string.Equals(formatVersion, ContractEnvelope.InvariantFreeFormatVersion, StringComparison.Ordinal) ||
-           string.Equals(formatVersion, ContractEnvelope.CurrentFormatVersion, StringComparison.Ordinal);
 
     private static bool TryDeserializeContract(string path, byte[] contractBytes, TextWriter error, out AssemblyContract contract)
     {

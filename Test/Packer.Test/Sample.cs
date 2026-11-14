@@ -9,8 +9,7 @@ using CSharpV.Models;
 
 internal static class Sample
 {
-    public const string FormatVersion = "2.1";
-    public const string InvariantFreeFormatVersion = "2.0";
+    public const string FormatVersion = "3.0";
     public const string EmptyContract = "{}";
     public const string AssemblyName = "System.Runtime";
     public const string VersionName = "10.0.0.0";
@@ -46,9 +45,9 @@ internal static class Sample
     {
         Precondition NotNull = new("value is not null", new FullTypeName("System", "ArgumentNullException"), "La valeur n'est pas nulle, é.", ConditionSource.Declared);
         Postcondition NotNegative = new("result >= 0", "Le résultat coûte 0 €.", ConditionSource.Inferred);
-        MethodContract Parse = new("Parse(System.String)", InheritDoc: null, new MemberContract([NotNull], [NotNegative], [new FullTypeName("System", "FormatException")], NoThrow: false));
+        MethodContract Parse = new("Parse(System.String)", InheritDoc: null, new MemberContract([NotNull], [NotNegative], [new FullTypeName("System", "FormatException")], ThrowBehavior.MayThrow));
         MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty);
-        MethodContract Overload = new("Parse(System.ReadOnlySpan{System.Char})", InheritDoc: null, MemberContract.Empty with { NoThrow = true });
+        MethodContract Overload = new("Parse(System.ReadOnlySpan{System.Char})", InheritDoc: null, MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow });
         Invariant Ordered = new("MinValue < MaxValue", "Le minimum coûte moins de 1 €.", ConditionSource.Declared);
 
         return new AssemblyContract("0123456789ABCDEF",
@@ -57,6 +56,4 @@ internal static class Sample
                                     [new NamespaceContract("System", [new TypeContract("System.Int32", [Ordered], [Parse, Inherited, Overload], []), new TypeContract("System.Int64", [], [Parse], [])])]);
     }
 
-    public static AssemblyContract CreateInvariantFreeContract()
-        => CreateContract([new NamespaceContract("System", [new TypeContract("System.Int32", [], [new MethodContract("ToString", InheritDoc: null, MemberContract.Empty)], [])])]);
 }

@@ -102,9 +102,10 @@ internal class EnvelopeTest
     [TestCase("1.0 ")]
     [TestCase(" 1.0")]
     [TestCase("v1.0")]
-    [TestCase("2.2")]
-    [TestCase("2.00")]
-    [TestCase("3.0")]
+    [TestCase("2.0")]
+    [TestCase("2.1")]
+    [TestCase("3.1")]
+    [TestCase("3.00")]
     public void TestUnsupportedFormatVersion(string formatVersion)
     {
         string Envelope = $$"""{"FormatVersion":"{{formatVersion}}",{{ContractProperty}}}""";

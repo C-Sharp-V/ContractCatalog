@@ -21,7 +21,7 @@ This assembly references the data model assembly as an ordinary package, which i
 The catalog contains:
 + Contracts for all supported assemblies, stored as binary data in embedded resources.
 + Query methods that enable a client to enumerate the assemblies of the catalog, and the namespaces, types, methods and properties of each assembly version.
-+ Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 4.0.
++ Query methods that enable a client to obtain, from information about a method, a `MethodContract` object as defined by the [Data Model][data-model-spec] version 7.0.
 + Query methods that enable a client to obtain, from information about a property or an indexer, a `PropertyContract` object as defined by the same version of the data model. In this document, "property" includes indexers.
 + Query methods that enable a client to obtain, from information about a type, the list of `Invariant` objects of that type, as defined by the same version of the data model.
 
@@ -29,7 +29,7 @@ The catalog relies on a custom reader to get the contract from resources and cre
 
 The catalog doesn't return `TypeContract` objects: a client gets the invariants of a type, and the contract of each of its methods and properties, with separate queries. This way each part of a contract has exactly one query that returns it.
 
-A `MethodContract` or `PropertyContract` object may contain a reference to an inherited member in its `InheritDoc` member. This reference can be used to query the catalog again, recursively, until the final object is reached. This chain of queries can contain a cycle; it is the responsibility of the client to avoid it and stop querying the contract catalog.
+A `MethodContract` or `PropertyContract` object may contain a reference to an inherited member in its `InheritDoc` member. This reference can be used to query the catalog again, recursively, until the final object is reached. This chain of queries can contain a cycle; it is the responsibility of the client to avoid it and stop querying the contract catalog. Each object of the chain can also have a contract of its own, which completes the contract it inherits. The catalog returns each object as stored: combining the contracts of the chain into the effective contract of the member, as specified in the *Inherited Contracts* section of the [Data Model][data-model-spec], is the responsibility of the client.
 
 A debug version of the package, with the `-Debug` suffix, is provided to assist in debugging a client assembly.
 
@@ -163,14 +163,16 @@ Finally, the contract catalog looks up `fullMethodSignature` in the method table
 
 If the method signature cannot be found, the method returns `false`.
 
-Otherwise, this method returns `true` and sets `methodContract` to the object found. Its `Contract` member contains preconditions, postconditions and exceptions for this method, stored in the catalog.
+Otherwise, this method returns `true` and sets `methodContract` to the object found. Its `Contract` member contains the preconditions, postconditions, exceptions and throw behavior of this method, stored in the catalog.
 
 If the method returns `false`, `methodContract` is set to `MethodContract.Empty`.
 
 The `MethodContract.InheritDoc` member may contain either:
-+ `null`. No further action is expected from the client. The precondition, postcondition and exception collections of the `Contract` member contain the contract. If they are all empty it only means the method has no contract.
++ `null`. No further action is expected from the client. The `Contract` member contains the contract. Its `ThrowBehavior` member, if equal to `ThrowBehavior.Unspecified`, has the same meaning as `ThrowBehavior.MayThrow`, as specified in the *Inherited Contracts* section of the [Data Model][data-model-spec]. If the precondition, postcondition and exception collections are all empty, and `ThrowBehavior` is not `ThrowBehavior.NoThrow`, it only means the method has no contract.
 + `FullMemberName.Empty`, in which case the client is expected to locate the interface, or the base method, that this value implies, then call the contract catalog methods again.
 + A reference to a `FullMemberName` object, in which case the client is expected to locate the method this value refers to, then query the contract catalog again.
+
+In the last two cases, the `Contract` member is the local contract of the method, which completes the inherited contract. It is equal to `MemberContract.Empty` if the method adds nothing to it.
 
 For the non-null case it is possible that the client would end up in a cycle. It is the responsibility of the client to avoid this cycle.
 
@@ -200,15 +202,17 @@ Finally, the contract catalog looks up `fullPropertySignature` in the property t
 
 If the property signature cannot be found, the method returns `false` and sets `propertyContract` to `PropertyContract.Empty`.
 
-Otherwise, this method returns `true` and sets `propertyContract` to the object found. Its `GetterContract` and `SetterContract` members contain the preconditions, postconditions and exceptions of each accessor, stored in the catalog:
+Otherwise, this method returns `true` and sets `propertyContract` to the object found. Its `GetterContract` and `SetterContract` members contain the preconditions, postconditions, exceptions and throw behavior of each accessor, stored in the catalog:
 + The client uses `GetterContract` when it reads the property, and `SetterContract` when it writes the property, whether with a `set` or an `init` accessor.
-+ A `null` member means that the catalog has no contract for this accessor. It doesn't mean that the property has no such accessor, and it doesn't mean that the accessor has no contract either: the contract of the accessor is unknown.
++ A `null` member means that the catalog has no contract for this accessor. Except when the contract of the property is combined with an inherited contract (see below), it doesn't mean that the property has no such accessor, and it doesn't mean that the accessor has no contract either: the contract of the accessor is unknown.
 + A member can be a contract for an accessor that the property doesn't have. The client never uses it, since it only looks for the contract of an accessor that it calls.
 
 The `PropertyContract.InheritDoc` member may contain either:
-+ `null`. No further action is expected from the client. `GetterContract` and `SetterContract` contain the contract.
++ `null`. No further action is expected from the client. `GetterContract` and `SetterContract` contain the contract. As for methods, a `ThrowBehavior` member equal to `ThrowBehavior.Unspecified` has the same meaning as `ThrowBehavior.MayThrow`.
 + `FullMemberName.Empty`, in which case the client is expected to locate the interface, or the base property, that this value implies, then call the contract catalog methods again.
 + A reference to a `FullMemberName` object, in which case the client is expected to locate the property this value refers to, then query the contract catalog again.
+
+In the last two cases, `GetterContract` and `SetterContract` are the local contracts of the accessors, which complete the contracts of the same accessors in the inherited contract. When the client combines them, a `null` accessor contract is handled as `MemberContract.Empty`, as specified in the *Inherited Contracts* section of the [Data Model][data-model-spec], whether it is a local contract, which then adds nothing to the inherited contract, or the contract of an accessor of the inherited property. In this case, a `null` member doesn't mean that the contract of the accessor is unknown.
 
 As for methods, it is possible that the client would end up in a cycle, and it is the responsibility of the client to avoid it.
 
@@ -334,7 +338,7 @@ The resources are read from the `ResourceAssembly` property, an internal static 
 
 This section is dedicated to the library that reads from and writes to binary files to serialize and deserialize `AssemblyContract` objects.
 
-Only objects from the [data model][data-model-spec], enums, collections (the item type must be one of the supported types), `string` and `bool` are supported.
+Only objects from the [data model][data-model-spec], enums, collections (the item type must be one of the supported types) and `string` are supported. Version 7.0 of the data model has no `Boolean` member, so `bool` is not supported.
 
 For objects from the data model, the order in which members are serialized and deserialized is the order in the tables in the [data model][data-model-spec] specification.
 
@@ -357,7 +361,6 @@ Starting from the `assemblyContract` object, the method serializes data to the s
 + If an enum, the data is converted to an `int` then written down as a 32-bit value, little endian.
 + If a collection of items the item type is known. The method writes the number of items as a 32-bit value, little endian, then each item in turn.
 + If a `string` the method converts the string to an array of bytes using UTF8, then writes down the 32-bit array length followed by the array bytes. The array bytes are padded with zeroes (not included in the length) at the end to align the number of bytes written to a multiple of 4 bytes.
-+ If a `bool` then writes down the value, `0` for `false` and `1` for `true`, as a 32-bit value, little endian.
 
 Upon return `length` contains the number of bytes written to the stream.
 
@@ -378,7 +381,6 @@ Assuming an `assemblyContract` root object, the method deserializes data from th
 + If an enum, the method reads an `int` as a 32-bit value, little endian, then converts it to an enum value. If the enum value is not one of the defined values it throws with `Invalid enum value '{0}'` where `{0}` is the `int` value read.
 + If a collection of items the item type is known. The method reads the number of items as a 32-bit value, little endian, then loops to read each of them in turn. If the count is negative, it throws `Negative count of items ({0})` where `{0}` is the count.
 + If a `string` the method reads the 32-bit string length, then reads the corresponding amount of bytes and converts them from UTF8 (using a conversion that fails or throws on error), then skips the padding created by the writer (whether it contains zeroes or not). If the length is negative, it throws `Negative string size ({0})` where `{0}` is the length. If the conversion failed, it throws `Invalid string format`.
-+ If a `bool` the method reads a 32-bit, little endian value. If the value is `0` the member is set to `false`, if the value is `1` the member is set to `true`, otherwise the method throws with `Invalid boolean value '{0}'` where `{0}` is the value.
 
 If there are remaining bytes not read in the array, the method throws `InvalidDataException` with `{0} unread trailing byte(s).` message (this message is not associated with a member name, and the period at the end is intended) where `{0}` is the number of bytes remaining.
 
@@ -387,7 +389,7 @@ If there are remaining bytes not read in the array, the method throws `InvalidDa
 The packer is a tool run only during compilation of the contract catalog library. It has no help and only informational messages if an error occurs.
 
 It takes the following parameters:
-+ The path to a directory containing subdirectories as described in the [resources](#resources) section. These directories contain json files using the format described in the [Code Contract File Format][code-contract-format-spec] specification. The tool supports versions 2.0 and 2.1 of this format. Version 2.0 holds a code contract that follows version 3.0 of the [data model][data-model-spec], and version 2.1 a code contract that follows version 4.0, which adds type invariants. The tool deserializes both with version 4.0 of the data model: a type of a version 2.0 file has no invariant, and a type of a version 2.1 file written without an `Invariants` member has none either. All files are expected to be included in the git repository. All assembly names must be unique when compared case-insensitively. All version subdirectories must be valid versions for a .NET assembly, with all four parts filled and in canonical form: each part is written in decimal with no sign, spaces or leading zeros, so that the directory name is identical to the string returned by `Version.ToString()` for that version. Each part must be between 0 and 65535, the range of the 16-bit values that assembly metadata uses to store a version.
++ The path to a directory containing subdirectories as described in the [resources](#resources) section. These directories contain json files using the format described in the [Code Contract File Format][code-contract-format-spec] specification. The tool supports version 3.0 of this format, which holds a code contract that follows version 7.0 of the [data model][data-model-spec]. Versions 2.0 and 2.1 are not supported, and the packer rejects them: version 7.0 of the data model would silently lose their `NoThrow` members. The files of the git repository are migrated to version 3.0 beforehand, by hand, as specified in the [Code Contract File Format][code-contract-format-spec] specification. All files are expected to be included in the git repository. All assembly names must be unique when compared case-insensitively. All version subdirectories must be valid versions for a .NET assembly, with all four parts filled and in canonical form: each part is written in decimal with no sign, spaces or leading zeros, so that the directory name is identical to the string returned by `Version.ToString()` for that version. Each part must be between 0 and 65535, the range of the 16-bit values that assembly metadata uses to store a version.
 + The path to the resource directory where to write serialized files. Files are serialized using the [Reader Writer](#reader-writer) library, and are not expected to be included in the git repository.
 
 The packer exits with an error message if these arguments are not provided. Additional arguments are ignored.
@@ -397,9 +399,8 @@ Before starting to enumerate, the tool cleans up the destination directory by re
 The tool enumerates directories and subdirectories in the first path, and for each of them:
 + Looks for a file called `contracts.json`.
 + Deserializes the file using the `System.Text.Json` deserializer, as an envelope around an `AssemblyContract` object. Deserialization uses the rules found in the [Code Contract File Format][code-contract-format-spec] specification. The deserializer rejects a string that is not valid UTF-16, such as one with a lone surrogate, so all strings of the `AssemblyContract` object are valid UTF-16 and are written to the resource file unchanged.
-+ Checks that `FormatVersion` is 2.0 or 2.1 in the envelope, compared using ordinal comparison, and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
-+ If `FormatVersion` is 2.0, checks that no `TypeContract` object has invariants, since version 3.0 of the data model has no `Invariants` member, and fails if one has.
-+ Checks that all enum values are valid values as defined by their type, in the invariants of types and in the contracts of methods and of property accessors.
++ Checks that `FormatVersion` is 3.0 in the envelope, compared using ordinal comparison, and fails if it isn't, then keeps the `Contract` value, an `AssemblyContract` object.
++ Checks that all enum values are valid values as defined by their type, in the invariants of types and in the contracts of methods and of property accessors, including the `ThrowBehavior` member of each member contract.
 + Checks that the version directory name is a valid version in canonical form.
 + Checks that `Name` and `Version` members of the `AssemblyContract` match their respective directory names.
 + Checks that the `Namespace` member of each `NamespaceContract` object is unique within their assembly.
@@ -419,7 +420,7 @@ Otherwise, the program exits with exit code 0 and no message.
 
 ## Test Contracts
 
-The `Contracts` directory contains, in addition to the contracts of real libraries, the contracts of a fake assembly named `fake0123456789`, version `1.0.0.0`. They are written by hand, not produced by ADPT, and describe cases that the contracts of real libraries don't contain, such as an inherited contract named explicitly, a cycle of inherited contracts, an exception type that the client cannot resolve, or a type with invariants. Clients of the catalog, such as the C#V analyzer, test these cases by compiling an assembly with this name and version from source. The name is chosen so that it cannot match a real assembly.
+The `Contracts` directory contains, in addition to the contracts of real libraries, the contracts of a fake assembly named `fake0123456789`, version `1.0.0.0`. They are written by hand, not produced by ADPT, and describe cases that the contracts of real libraries don't contain, such as an inherited contract named explicitly, a cycle of inherited contracts, an exception type that the client cannot resolve, a type with invariants, or a local contract that completes an inherited contract. The cases of local contracts include a local exception added to the inherited exceptions, a local `ThrowBehavior.NoThrow` that removes the inherited exceptions, local preconditions that replace the inherited ones, a single precondition whose condition is `true` that removes all of them, and a property that inherits its documentation with a `null` accessor contract. Clients of the catalog, such as the C#V analyzer, test these cases by compiling an assembly with this name and version from source. The name is chosen so that it cannot match a real assembly.
 
 These contracts are part of the catalog: they are packed and shipped like any other, and the `fake0123456789` directory must not be removed. Changing them breaks the tests of the clients that depend on them. The `README.md` file of the `Contracts` directory lists each type with invariants, each method and each property, and the case it covers.
 

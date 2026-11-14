@@ -61,10 +61,10 @@ internal static class Sample
         MemberContract ParseContract = new([NotNull, NotEmpty],
                                            [NotNegative],
                                            [new FullTypeName("System", "FormatException"), new FullTypeName("System", "OverflowException")],
-                                           NoThrow: false);
+                                           ThrowBehavior.MayThrow);
         MethodContract Parse = new("Parse(System.String)", InheritDoc: null, ParseContract);
-        MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty with { NoThrow = true });
-        PropertyContract Indexer = new("Item(System.Int32)", InheritDoc: null, new MemberContract([NotNull], [], [], NoThrow: true), SetterContract: null);
+        MethodContract Inherited = new("ToString", new FullMemberName("System", "Object", "ToString"), MemberContract.Empty with { ThrowBehavior = ThrowBehavior.NoThrow });
+        PropertyContract Indexer = new("Item(System.Int32)", InheritDoc: null, new MemberContract([NotNull], [], [], ThrowBehavior.NoThrow), SetterContract: null);
         PropertyContract Name = new("Name", new FullMemberName("System", "Object", "Name"), GetterContract: null, MemberContract.Empty);
         Invariant Positive = new("MaxValue > 0", "La valeur maximale coûte 1 €.", ConditionSource.Declared);
         Invariant Ordered = new("MinValue < MaxValue", string.Empty, ConditionSource.Inferred);

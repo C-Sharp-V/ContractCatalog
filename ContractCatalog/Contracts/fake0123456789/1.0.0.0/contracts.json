@@ -1,5 +1,5 @@
 {
-  "FormatVersion": "2.1",
+  "FormatVersion": "3.0",
   "Contract": {
     "Hash": "",
     "Name": "fake0123456789",
@@ -15,7 +15,7 @@
                 "InheritDoc": null,
                 "Signature": "Run",
                 "Contract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -31,7 +31,6 @@
                 "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Target", "Signature": "Run" },
                 "Signature": "Run",
                 "Contract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -47,7 +46,6 @@
                 "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Cycle", "Signature": "Second" },
                 "Signature": "First",
                 "Contract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -57,7 +55,6 @@
                 "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Cycle", "Signature": "First" },
                 "Signature": "Second",
                 "Contract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -73,7 +70,7 @@
                 "InheritDoc": null,
                 "Signature": "Run(System.Int32)",
                 "Contract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [
                     {
                       "Source": "Declared",
@@ -96,7 +93,7 @@
                 "InheritDoc": null,
                 "Signature": "Second",
                 "Contract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -112,7 +109,6 @@
                 "InheritDoc": {},
                 "Signature": "Second",
                 "Contract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -122,7 +118,6 @@
                 "InheritDoc": {},
                 "Signature": "Other",
                 "Contract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -139,13 +134,12 @@
                 "InheritDoc": null,
                 "Signature": "Value",
                 "GetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -155,7 +149,7 @@
                 "InheritDoc": null,
                 "Signature": "ReadOnly",
                 "GetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -166,7 +160,7 @@
                 "InheritDoc": null,
                 "Signature": "Item(System.Int32)",
                 "GetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [
                     {
                       "Source": "Declared",
@@ -179,7 +173,7 @@
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -195,13 +189,11 @@
                 "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Holder", "Signature": "Value" },
                 "Signature": "Value",
                 "GetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -211,13 +203,11 @@
                 "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Target", "Signature": "Run" },
                 "Signature": "Run",
                 "GetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -233,13 +223,11 @@
                 "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "HolderCycle", "Signature": "Second" },
                 "Signature": "First",
                 "GetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -249,13 +237,11 @@
                 "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "HolderCycle", "Signature": "First" },
                 "Signature": "Second",
                 "GetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -271,13 +257,13 @@
                 "InheritDoc": null,
                 "Signature": "Value",
                 "GetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -293,13 +279,11 @@
                 "InheritDoc": {},
                 "Signature": "Value",
                 "GetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -309,13 +293,11 @@
                 "InheritDoc": {},
                 "Signature": "Other",
                 "GetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -331,13 +313,13 @@
                 "InheritDoc": null,
                 "Signature": "Value",
                 "GetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": true,
+                  "ThrowBehavior": "NoThrow",
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
@@ -353,16 +335,159 @@
                 "InheritDoc": {},
                 "Signature": "Value",
                 "GetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
                 },
                 "SetterContract": {
-                  "NoThrow": false,
                   "Preconditions": [],
                   "Postconditions": [],
                   "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.Completed",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "Run(System.String)",
+                "Contract": {
+                  "ThrowBehavior": "MayThrow",
+                  "Preconditions": [
+                    {
+                      "Source": "Declared",
+                      "Condition": "value is not null",
+                      "Exception": { "Namespace": "System", "TypeName": "ArgumentNullException" },
+                      "Description": "<paramref name=\"value\" /> is <see langword=\"null\" />."
+                    }
+                  ],
+                  "Postconditions": [
+                    {
+                      "Source": "Declared",
+                      "Condition": "result >= 0",
+                      "Description": "The result is not negative."
+                    }
+                  ],
+                  "Exceptions": [
+                    { "Namespace": "System", "TypeName": "InvalidOperationException" }
+                  ]
+                }
+              }
+            ],
+            "Properties": [
+              {
+                "InheritDoc": null,
+                "Signature": "Value",
+                "GetterContract": {
+                  "ThrowBehavior": "MayThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": [
+                    { "Namespace": "System", "TypeName": "InvalidOperationException" }
+                  ]
+                },
+                "SetterContract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [
+                    {
+                      "Source": "Declared",
+                      "Condition": "value >= 0",
+                      "Exception": { "Namespace": "System", "TypeName": "ArgumentOutOfRangeException" },
+                      "Description": "<paramref name=\"value\" /> is negative."
+                    }
+                  ],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.Completing",
+            "Methods": [
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Completed", "Signature": "Run(System.String)" },
+                "Signature": "AddException(System.String)",
+                "Contract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": [
+                    { "Namespace": "System", "TypeName": "FormatException" }
+                  ]
+                }
+              },
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Completed", "Signature": "Run(System.String)" },
+                "Signature": "RemoveExceptions(System.String)",
+                "Contract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              },
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Completed", "Signature": "Run(System.String)" },
+                "Signature": "ReplacePreconditions(System.String)",
+                "Contract": {
+                  "Preconditions": [
+                    {
+                      "Source": "Declared",
+                      "Condition": "value.Length > 0",
+                      "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
+                      "Description": "<paramref name=\"value\" /> is empty."
+                    }
+                  ],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              },
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Completed", "Signature": "Run(System.String)" },
+                "Signature": "RemovePreconditions(System.String)",
+                "Contract": {
+                  "Preconditions": [
+                    {
+                      "Source": "Declared",
+                      "Condition": "true",
+                      "Exception": { "Namespace": "System", "TypeName": "ArgumentException" },
+                      "Description": "Erase all inherited preconditions."
+                    }
+                  ],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              },
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Completed", "Signature": "Run(System.String)" },
+                "Signature": "AddPostcondition(System.String)",
+                "Contract": {
+                  "Preconditions": [],
+                  "Postconditions": [
+                    {
+                      "Source": "Declared",
+                      "Condition": "result < 100",
+                      "Description": "The result is less than 100."
+                    }
+                  ],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": [
+              {
+                "InheritDoc": { "Namespace": "Fake0123456789", "TypeName": "Completed", "Signature": "Value" },
+                "Signature": "Value",
+                "GetterContract": null,
+                "SetterContract": {
+                  "ThrowBehavior": "MayThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": [
+                    { "Namespace": "System", "TypeName": "InvalidOperationException" }
+                  ]
                 }
               }
             ]
