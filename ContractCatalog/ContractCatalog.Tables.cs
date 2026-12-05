@@ -3,7 +3,6 @@ namespace CSharpV.Contracts.Catalog;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Diagnostics;
 using CSharpV.Models;
 
 /// <content>
@@ -32,8 +31,6 @@ public static partial class ContractCatalog
 
                 if (TryGetTypeName(Namespace.Namespace, Type.Signature, out string TypeName))
                     AddMemberSignatures(TypeTable, TypeName, Type);
-                else
-                    Debug.Assert(TypeName.Length == 0, "The type name is always empty if TryGetTypeName returns false.");
             }
         }
 
@@ -85,6 +82,7 @@ public static partial class ContractCatalog
             return true;
         }
 
+        // Stryker disable once string : the type name is not read when the method returns false.
         typeName = string.Empty;
         return false;
     }

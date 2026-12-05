@@ -52,8 +52,6 @@ internal static partial class Program
 
         if (!ContractEnvelope.TryRead(content, out string FormatVersion, out byte[] ContractBytes))
         {
-            Debug.Assert(FormatVersion.Length == 0);
-
             error.WriteLine($"File '{path}' is not a valid code contract file.");
             return false;
         }

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using CSharpV.Models;
+using CSharpV.StrykerTools;
 
 /// <summary>
 /// Serializes assembly contracts to a binary format.
@@ -179,13 +180,9 @@ internal static partial class ContractSerializer
 
     private static void WriteInt32(Stream stream, int value, ref int length)
     {
-        byte[] Bytes = [Shift(value, 0), Shift(value, 1), Shift(value, 2), Shift(value, 3)];
+        byte[] Bytes = [value.ByteAt(0), value.ByteAt(1), value.ByteAt(2), value.ByteAt(3)];
 
         stream.Write(Bytes, 0, Bytes.Length);
         length += Bytes.Length;
     }
-
-    // Stryker disable once bitwise : replacing >> with >>> creates an equivalent mutant. The two operators differ only in the bits shifted into the top of a negative value, and the cast to byte keeps only the low 8 bits, which are the same with either operator.
-    private static byte Shift(int value, int shift)
-        => (byte)(value >> (shift * 8));
 }

@@ -55,5 +55,4 @@ internal static class Sample
                                     versionName,
                                     [new NamespaceContract("System", [new TypeContract("System.Int32", [Ordered], [Parse, Inherited, Overload], []), new TypeContract("System.Int64", [], [Parse], [])])]);
     }
-
 }

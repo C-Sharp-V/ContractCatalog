@@ -14,7 +14,7 @@
         <Company>C-Sharp-V</Company>
         <Product />
         <Description>Generates the resource files of the C#V contracts catalog.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <AssemblyVersion>2.0.0.4</AssemblyVersion>
         <FileVersion>2.0.0.4</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>

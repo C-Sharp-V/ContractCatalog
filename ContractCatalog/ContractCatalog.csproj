@@ -14,7 +14,7 @@
         <Product />
         <Title>C#V Contracts Catalog</Title>
         <Description>A catalog of all contracts available to C#V components.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <AssemblyVersion>4.0.1.13</AssemblyVersion>
         <FileVersion>4.0.1.13</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>

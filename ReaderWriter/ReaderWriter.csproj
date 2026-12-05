@@ -13,7 +13,7 @@
         <Company>C-Sharp-V</Company>
         <Product />
         <Description>Reads and writes the resource files of the C#V contracts catalog.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <AssemblyVersion>3.0.0.5</AssemblyVersion>
         <FileVersion>3.0.0.5</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/ContractCatalog</RepositoryUrl>
@@ -76,6 +76,7 @@
     <ItemGroup>
         <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <PackageReference Include="C-Sharp-V.DataModel" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.StrykerTools" Version="1.3.1" />
     </ItemGroup>
 
 </Project>

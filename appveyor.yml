@@ -1,0 +1,202 @@
+# version format
+version: v{build}
+
+branches:
+  only:
+    - master
+    - deployment
+
+# Do not build on tags
+skip_tags: true
+
+# Skipping commits with particular message or from specific user
+skip_commits:
+  message: "*[skip ci]*"
+
+image: Visual Studio 2026
+
+# scripts that are called at very beginning, before repo cloning
+init:
+  - git config --global core.autocrlf true
+
+environment:
+  codecov_uploader_version: 0.8.0
+  report_generator_version: 5.6.1
+  stryker_version: 4.16.0
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  CUSTOM_PACKAGER_OPTIONS: "[]"           # Override in settings -> Environment -> Environment variables
+  PACKAGE_PREFIX: C-Sharp-V
+  # GitHub token, the same as the release deployments below, used to start the nuget.org publishing workflow.
+  GITHUB_DEPLOY_TOKEN:
+    secure: njjp0GRbeBE1fyu4pSLWjSUBpLDHcEznQ8Y/Vp42cZTSbm/zhNIVEIUzJStXjnTYWxXzkDkUAbK3TjjzZ1P3MdW9BD2PDj6M9AvugsTCBC4i6dymLxFER5l970AKyPqI
+
+matrix:
+# set this flag to immediately finish build once one of the jobs fails.
+  fast_finish: true
+
+before_build:
+  - nuget restore %APPVEYOR_PROJECT_NAME%.slnx
+  - nuget install dlebansais.Packager -DependencyVersion Highest -OutputDirectory packages
+  - nuget install CodecovUploader -Version %codecov_uploader_version% -OutputDirectory packages
+  - nuget install ReportGenerator -Version %report_generator_version% -OutputDirectory packages
+  - dotnet tool install -g dotnet-stryker --version %stryker_version%
+  - dotnet restore
+
+configuration:
+  - Release
+  - Debug
+
+build:
+  project: $(APPVEYOR_PROJECT_NAME).slnx
+
+after_build:
+  - ps: |
+      $folder = Get-ChildItem -Path packages/dlebansais.Packager.* -Name | Out-String    # Get the installation folder (we don't know the actual version)
+      $firstline = ($folder -split '\r\n')[0]                                            # Get rid of carriage-return
+      $fullpath = ".\packages\$firstline\tools\net10.0-windows7.0\Packager.exe"          # Build full path
+      $options = $env:CUSTOM_PACKAGER_OPTIONS | ConvertFrom-Json                         # Get options as JSON array
+      if ($env:CONFIGURATION -eq 'Release') {
+        & $fullpath $options --prefix=$env:PACKAGE_PREFIX                                # Execute the packager: the output is nuget\%PACKAGE_PREFIX%.%APPVEYOR_PROJECT_NAME%.nuspec
+        if ($LastExitCode -lt 0) { exit 1 }
+        nuget pack "nuget\$env:PACKAGE_PREFIX.$env:APPVEYOR_PROJECT_NAME.nuspec"
+      } else {
+        & $fullpath $options --prefix=$env:PACKAGE_PREFIX --debug                        # Execute the packager: the output is nuget-debug\%PACKAGE_PREFIX%.%APPVEYOR_PROJECT_NAME%-Debug.nuspec
+        if ($LastExitCode -lt 0) { exit 1 }
+        nuget pack "nuget-debug\$env:PACKAGE_PREFIX.$env:APPVEYOR_PROJECT_NAME-Debug.nuspec"
+      }
+      $xml = [xml](Get-Content .\$env:APPVEYOR_PROJECT_NAME\$env:APPVEYOR_PROJECT_NAME.csproj)
+      $version=$xml.Project.PropertyGroup.Version
+      set version_tag v$version
+      $version_tag=$version_tag.Trim()
+      $env:VERSION_TAG=$version_tag
+  - echo Version is "%VERSION_TAG%"
+
+# Tests, coverage and mutation testing run on master only. The list of projects is the same as in coverage.bat, and
+# each step stops at the first failure, except mutation testing, which runs on every project first.
+test_script:
+  - ps: |
+      if ($env:APPVEYOR_REPO_BRANCH -eq 'master') {
+        # Each test project writes its own report: with a single output file, each report would replace the previous one.
+        foreach ($Name in 'ContractCatalog','ReaderWriter','Packer') {
+          dotnet test --project ".\Test\$Name.Test\$Name.Test.csproj" /p:Platform=x64 -c $env:CONFIGURATION --output Detailed --coverage --coverage-output-format cobertura --coverage-output "$env:APPVEYOR_BUILD_FOLDER\Coverage-$Name.xml"
+          if ($LastExitCode -ne 0) { throw "Tests failed: $Name." }
+        }
+      }
+
+after_test:
+  - ps: |
+      if ($env:APPVEYOR_REPO_BRANCH -eq 'master') {
+        foreach ($Name in 'ContractCatalog','ReaderWriter','Packer') {
+          & ".\packages\CodecovUploader.$env:codecov_uploader_version\Tools\Codecov.exe" -f "Coverage-$Name.xml"
+        }
+
+        & ".\packages\ReportGenerator.$env:report_generator_version\Tools\Net8.0\ReportGenerator.exe" "-reports:Coverage-*.xml" "-targetdir:.\CoverageReports" "-assemblyfilters:-Microsoft*;+CSharpV.ContractCatalog;+CSharpV.ContractCatalog.ReaderWriter;+CSharpV.ContractCatalog.Packer" "-filefilters:-*.g.cs;-*C-Sharp-V.StrykerTools*" "-reporttypes:TextSummary"
+        if ($LastExitCode -ne 0) { throw 'ReportGenerator failed.' }
+        $CoverageSummary = Get-Content .\CoverageReports\Summary.txt -Raw
+        Write-Output $CoverageSummary
+        if ($CoverageSummary -NotMatch 'Branch coverage: 100%') { throw 'Branch coverage is not 100%.' }
+
+        # Each run starts in the folder of the test project: next to the solution file, Stryker would mutate every
+        # project of the solution and run every test project.
+        # A score below 100% fails the build only once all projects have run, so that every JSON report is available
+        # as an artifact (see on_finish).
+        $LowScoreList = @()
+        foreach ($Name in 'ContractCatalog','ReaderWriter','Packer') {
+          Push-Location ".\Test\$Name.Test"
+          dotnet stryker --project "$Name.csproj" --config-file "stryker-config.json" --configuration:$env:CONFIGURATION --output . --reporter "markdown" --reporter "json"
+          if ($LastExitCode -ne 0) { throw "Stryker failed: $Name." }
+          $StrykerSummary = Get-Content .\reports\mutation-report.md -Raw
+          Write-Output $StrykerSummary
+          if ($StrykerSummary -NotMatch 'The final mutation score is 100') { $LowScoreList += $Name }
+          Pop-Location
+        }
+        if ($LowScoreList.Count -gt 0) { throw "Mutation score is not 100%: $($LowScoreList -join ', ')." }
+      }
+
+# Artifacts listed in the artifacts section are not uploaded when the build fails: the mutation reports are pushed
+# here instead, whatever the outcome. Each job pushes its own, named after the configuration.
+on_finish:
+  - ps: |
+      foreach ($Name in 'ContractCatalog','ReaderWriter','Packer') {
+        $ReportPath = ".\Test\$Name.Test\reports\mutation-report.json"
+        if (Test-Path $ReportPath) {
+          Push-AppveyorArtifact $ReportPath -FileName "mutation-report-$Name-$env:CONFIGURATION.json" -DeploymentName "Mutation-Report-$Name-$env:CONFIGURATION"
+        }
+      }
+
+artifacts:
+  - path: $(PACKAGE_PREFIX).$(APPVEYOR_PROJECT_NAME)-Debug.*.nupkg
+    name: $(APPVEYOR_PROJECT_NAME)-Package-Debug
+  - path: $(PACKAGE_PREFIX).$(APPVEYOR_PROJECT_NAME).*.nupkg
+    name: $(APPVEYOR_PROJECT_NAME)-Package-Release
+
+deploy:
+  - provider: GitHub
+    release: $(VERSION_TAG)
+    description: 'Automatic deployment'
+    auth_token:
+      secure: wGFKd2yoaaq7+B6Evl2OZeePPHUzTDlYnDf7DCH26mJZc/nrYGjQ5XGiTZfTWmvW
+    artifact: $(APPVEYOR_PROJECT_NAME)-Package-Release
+    draft: false
+    prerelease: false
+    force_update: true
+    on:
+      branch: deployment
+      configuration: Release
+  - provider: GitHub
+    release: $(VERSION_TAG)
+    description: 'Automatic deployment'
+    auth_token:
+      secure: wGFKd2yoaaq7+B6Evl2OZeePPHUzTDlYnDf7DCH26mJZc/nrYGjQ5XGiTZfTWmvW
+    artifact: $(APPVEYOR_PROJECT_NAME)-Package-Debug
+    draft: false
+    prerelease: false
+    force_update: true
+    on:
+      branch: deployment
+      configuration: Debug
+  - provider: NuGet
+    server: https://nuget.pkg.github.com/C-Sharp-V/index.json
+    symbol_server: https://nuget.pkg.github.com/C-Sharp-V/index.json
+    artifact: $(APPVEYOR_PROJECT_NAME)-Package-Debug
+    username: C-Sharp-V
+    api_key:
+      secure: 7DLdeObgZf+PG3CwBCFWr2UvW6IFBF4Lwa0SUxFeQbkWr6DJSwNPFDwuKXgX8Wfy
+    on:
+      branch: deployment
+      configuration: Debug
+  - provider: NuGet
+    server: https://nuget.pkg.github.com/C-Sharp-V/index.json
+    artifact: $(APPVEYOR_PROJECT_NAME)-Package-Release
+    skip_symbols: true
+    username: C-Sharp-V
+    api_key:
+      secure: 7DLdeObgZf+PG3CwBCFWr2UvW6IFBF4Lwa0SUxFeQbkWr6DJSwNPFDwuKXgX8Wfy
+    on:
+      branch: deployment
+      configuration: Release
+
+# nuget.org only accepts Trusted Publishing from GitHub Actions: the Windows Release job of a deployment build starts
+# the publish-nuget.yml workflow, which waits until this whole build has succeeded, then pushes the packages attached
+# to the GitHub release.
+on_success:
+  - ps: |
+      if ($env:APPVEYOR_REPO_BRANCH -eq 'deployment' -and $env:CONFIGURATION -eq 'Release') {
+        $body = @{
+          event_type = 'appveyor-deployment'
+          client_payload = @{
+            tag = $env:VERSION_TAG
+            appveyor_account = $env:APPVEYOR_ACCOUNT_NAME
+            appveyor_project = $env:APPVEYOR_PROJECT_SLUG
+            appveyor_build = $env:APPVEYOR_BUILD_VERSION
+            package_prefix = $env:PACKAGE_PREFIX
+          }
+        } | ConvertTo-Json
+        $headers = @{
+          Authorization = "Bearer $env:GITHUB_DEPLOY_TOKEN"
+          Accept = 'application/vnd.github+json'
+          'X-GitHub-Api-Version' = '2022-11-28'
+        }
+        Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$env:APPVEYOR_REPO_NAME/dispatches" -Headers $headers -Body $body -ContentType 'application/json'
+        Write-Host "Started nuget.org publishing of $env:VERSION_TAG."
+      }
