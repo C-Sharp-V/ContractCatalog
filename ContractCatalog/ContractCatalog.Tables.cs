@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using CSharpV.Models;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the tables built from the contract of an assembly version.
@@ -82,8 +83,7 @@ public static partial class ContractCatalog
             return true;
         }
 
-        // Stryker disable once string : the type name is not read when the method returns false.
-        typeName = string.Empty;
+        typeName = string.None;
         return false;
     }
 

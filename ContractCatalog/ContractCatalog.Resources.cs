@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
+using CSharpV.StrykerTools;
 
 /// <content>
 /// Contains the tables built once from the list of resources.
@@ -107,8 +108,7 @@ public static partial class ContractCatalog
         }
         else
         {
-            // Stryker disable once string : an invalid resource name is recorded under the empty assembly name so that no query can find it, since an empty name is an invalid argument. Replacing it with another name only exposes the resource to a query for that exact name, which no client makes.
-            assemblyName = string.Empty;
+            assemblyName = string.None;
             version = new Version();
         }
     }

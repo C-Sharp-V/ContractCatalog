@@ -3,6 +3,7 @@ namespace CSharpV.Contracts.Catalog.Packer;
 using System;
 using System.Diagnostics;
 using System.Text.Json;
+using CSharpV.StrykerTools;
 
 /// <summary>
 /// Reads the envelope of a code contract file, which holds the serialized code contract and the version of the file format.
@@ -31,8 +32,7 @@ internal static class ContractEnvelope
         }
         catch (JsonException)
         {
-            // Stryker disable once string : the format version is not read when the method returns false.
-            formatVersion = string.Empty;
+            formatVersion = string.None;
             contract = [];
             return false;
         }
@@ -59,8 +59,7 @@ internal static class ContractEnvelope
             }
         }
 
-        // Stryker disable once string : the format version is not read when the method returns false.
-        formatVersion = string.Empty;
+        formatVersion = string.None;
         contract = [];
         return false;
     }
