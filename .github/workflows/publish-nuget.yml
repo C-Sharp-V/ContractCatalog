@@ -1,7 +1,8 @@
 # Publishes the packages of a deployment build to nuget.org with Trusted Publishing.
 # AppVeyor builds the packages, attaches them to the GitHub release, and starts this workflow from the Windows Release job
 # (see on_success in appveyor.yml). The workflow waits until the whole AppVeyor build has succeeded before pushing.
-# nuget.org needs a Trusted Publishing policy for this repository and this workflow file (publish-nuget.yml).
+# nuget.org needs a Trusted Publishing policy for this repository and this workflow file (publish-nuget.yml). The policy is
+# owned by the C-Sharp-V organization and was created by dlebansais, a member of it, whose user name is given to NuGet/login.
 name: Publish to nuget.org
 
 on:
@@ -66,7 +67,7 @@ jobs:
         id: login
         uses: NuGet/login@v1
         with:
-          user: C-Sharp-V    # nuget.org profile name, not the email address.
+          user: dlebansais    # nuget.org profile name of the account that created the policy, not an organization or an email address.
 
       - name: Push the packages
         run: |
