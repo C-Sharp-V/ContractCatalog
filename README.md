@@ -11,6 +11,6 @@ The catalog evolves as new assemblies are added, and existing assemblies updated
 
 ## Supported libraries
 
-Currently catalog includes the following:
-+ The .NET 10 Runtime 
+Currently the catalog includes the following:
++ The .NET 10 runtime
 + A subset of C#V assemblies
