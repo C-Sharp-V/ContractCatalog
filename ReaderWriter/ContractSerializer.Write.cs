@@ -7,9 +7,9 @@ using System.Text;
 using CSharpV.Models;
 using CSharpV.StrykerTools;
 
-/// <summary>
+/// <content>
 /// Serializes assembly contracts to a binary format.
-/// </summary>
+/// </content>
 internal static partial class ContractSerializer
 {
     private static readonly byte[] Padding = new byte[Alignment - 1];
