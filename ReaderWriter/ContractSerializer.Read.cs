@@ -7,9 +7,9 @@ using System.IO;
 using System.Text;
 using CSharpV.Models;
 
-/// <summary>
+/// <content>
 /// Deserializes assembly contracts from a binary format.
-/// </summary>
+/// </content>
 internal static partial class ContractSerializer
 {
     /// <summary>
