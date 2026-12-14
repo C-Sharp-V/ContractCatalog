@@ -182,7 +182,7 @@ internal class ContractCatalogTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsFound, Is.False);
         Assert.That(Contract, Is.SameAs(MethodContract.Empty));
-        Assert.That(ContractCatalog.LastException, Is.InstanceOf<ObjectDisposedException>());
+        Assert.That(ContractCatalog.LastException, Is.InstanceOf<IOException>().With.Message.EqualTo("The stream cannot be read."));
         Assert.That(ContractCatalog.LastReadException, Is.Null);
     }
 
