@@ -90,7 +90,7 @@ internal static class Sample
             ("Duplicate/1.0.0.0/contracts.bin", () => new MemoryStream(FirstDuplicate)),
             ("DUPLICATE/1.0.0.0/contracts.bin", () => new MemoryStream(SecondDuplicate)),
             (CorruptResourceName, () => new MemoryStream([1, 2, 3])),
-            ("Unreadable/1.0.0.0/contracts.bin", OpenDisposedStream),
+            ("Unreadable/1.0.0.0/contracts.bin", () => new UnreadableStream()),
             (MissingResourceName, () => null),
             (EnumerationResourceName, () => new MemoryStream(Enumeration)),
             ("empty/1.0.0.0/contracts.bin", () => new MemoryStream(Empty)),
@@ -113,14 +113,6 @@ internal static class Sample
         byte[] Other = Serialize(CreateSingleMethodContract(OtherName, "Ns.Other"));
 
         return new TestResourceAssembly([("Other/1.0.0.0/contracts.bin", () => new MemoryStream(Other))]);
-    }
-
-    // Reading a disposed stream throws, as an I/O error would.
-    private static MemoryStream OpenDisposedStream()
-    {
-        MemoryStream Disposed = new();
-        Disposed.Dispose();
-        return Disposed;
     }
 
     private static AssemblyContract CreateRuntimeContract(string version)
