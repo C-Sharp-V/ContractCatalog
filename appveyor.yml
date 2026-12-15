@@ -100,10 +100,24 @@ after_test:
         # project of the solution and run every test project.
         # A score below 100% fails the build only once all projects have run, so that every JSON report is available
         # as an artifact (see on_finish).
+        # The mutation report of master is uploaded to the Stryker dashboard from the Release job only, since each upload
+        # replaces the previous one. Each test project uploads the report of its module, and the dashboard combines them.
+        # A pull request build is excluded explicitly: its APPVEYOR_REPO_BRANCH is the target branch, master.
+        # STRYKER_DASHBOARD_API_KEY is a secure variable set in settings -> Environment -> Environment variables. Without
+        # it, nothing is uploaded.
+        $StrykerReporterList = @('--reporter', 'markdown', '--reporter', 'json')
+        if ($env:CONFIGURATION -eq 'Release' -and -not $env:APPVEYOR_PULL_REQUEST_NUMBER) {
+          if ($env:STRYKER_DASHBOARD_API_KEY) {
+            $StrykerReporterList += @('--reporter', 'dashboard', '--version', 'master')
+          } else {
+            Write-Host 'STRYKER_DASHBOARD_API_KEY is not set: the mutation report is not uploaded to the Stryker dashboard.'
+          }
+        }
+
         $LowScoreList = @()
         foreach ($Name in 'ContractCatalog','ReaderWriter','Packer') {
           Push-Location ".\Test\$Name.Test"
-          dotnet stryker --project "$Name.csproj" --config-file "stryker-config.json" --configuration:$env:CONFIGURATION --output . --reporter "markdown" --reporter "json"
+          dotnet stryker --project "$Name.csproj" --config-file "stryker-config.json" --configuration:$env:CONFIGURATION --output . @StrykerReporterList
           if ($LastExitCode -ne 0) { throw "Stryker failed: $Name." }
           $StrykerSummary = Get-Content .\reports\mutation-report.md -Raw
           Write-Output $StrykerSummary

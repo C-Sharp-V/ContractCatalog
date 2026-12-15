@@ -1,6 +1,10 @@
 {
     "stryker-config": {
         "test-runner": "mtp",
+        "project-info": {
+            "name": "github.com/C-Sharp-V/ContractCatalog", // Name of the project in the Stryker dashboard
+            "module": "Packer" // Name of the module: the dashboard combines the reports of all modules
+        },
         "ignore-methods": [
             "ConfigureAwait", // Ignores all ConfigureAwait
             "Debug.Assert"  // Ignores assertions
