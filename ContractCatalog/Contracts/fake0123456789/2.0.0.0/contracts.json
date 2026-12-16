@@ -1,0 +1,31 @@
+{
+  "FormatVersion": "3.0",
+  "Contract": {
+    "Hash": "",
+    "Name": "fake0123456789",
+    "Version": "2.0.0.0",
+    "Namespaces": [
+      {
+        "Namespace": "Fake0123456789",
+        "Types": [
+          {
+            "Signature": "Fake0123456789.Versioned",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "Run",
+                "Contract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 namespace CSharpV.Contracts.Catalog.Test;
 
 using System;
+using System.Collections.Immutable;
 using CSharpV.Models;
 using NUnit.Framework;
 
@@ -109,6 +110,28 @@ internal class InheritedContractTest
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(IsFound, Is.True);
+        Assert.That(Contract, Is.EqualTo(Expected));
+        Assert.That(ContractCatalog.LastReadException, Is.Null);
+    }
+
+    // The fake assembly has a second version, with a contract that the first version doesn't have.
+    [Test]
+    public void TestSecondFakeVersion()
+    {
+        const string Signature = $"{FakeNamespace}.Versioned.Run";
+
+        Version SecondVersion = new(2, 0, 0, 0);
+        MethodContract Expected = new("Run", null, new MemberContract([], [], [], ThrowBehavior.NoThrow));
+
+        bool IsListFound = ContractCatalog.TryGetAssemblyVersionList(FakeName, out ImmutableArray<Version> VersionList);
+        bool IsFirstFound = ContractCatalog.TryGetMethodContract(FakeName, FakeVersion, Signature, out _);
+        bool IsSecondFound = ContractCatalog.TryGetMethodContract(FakeName, SecondVersion, Signature, out MethodContract Contract);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsListFound, Is.True);
+        Assert.That(VersionList, Is.EqualTo([FakeVersion, SecondVersion]));
+        Assert.That(IsFirstFound, Is.False);
+        Assert.That(IsSecondFound, Is.True);
         Assert.That(Contract, Is.EqualTo(Expected));
         Assert.That(ContractCatalog.LastReadException, Is.Null);
     }
