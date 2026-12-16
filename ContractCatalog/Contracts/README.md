@@ -23,6 +23,11 @@ All the types are in the `Fake0123456789` namespace.
 | `ITwo.Second()` | `NoThrow`, no precondition | The interface member whose contract `Implementer.Second()` inherits. |
 | `Implementer.Second()` | Empty `InheritDoc` | An inherited contract found in an implemented interface, `ITwo`, that also declares a `First()` method. |
 | `Implementer.Other()` | Empty `InheritDoc` | An inherited contract that cannot be found: `Other()` overrides nothing and implements no interface member, although its type implements `ITwo`. |
+| `MethodBase.Run()` | `NoThrow`, no precondition | The base method whose contract `MethodDerived.Run()` inherits. |
+| `MethodDerived.Run()` | Empty `InheritDoc` | An inherited contract found in the overridden method of a base class. |
+| `BothBase.Run()` | `NoThrow`, no precondition | The base method whose contract `Both.Run()` inherits. |
+| `IBoth.Run()` | Not `NoThrow`, no precondition | An interface member whose contract `Both.Run()` does not inherit. |
+| `Both.Run()` | Empty `InheritDoc` | A method that both overrides a base method, `BothBase.Run()`, and implements an interface member, `IBoth.Run()`: the inherited contract is that of the overridden method. |
 
 The properties and indexers below cover the same cases for the contracts of accessors. The analyzer tests declare each of them with both a `get` and a `set` accessor, whatever their contract.
 
@@ -39,6 +44,9 @@ The properties and indexers below cover the same cases for the contracts of acce
 | `HolderImplementer.Other` | Empty `InheritDoc` | An inherited contract that cannot be found: `Other` overrides nothing and implements no interface member, although its type implements `IHolder`. |
 | `HolderBase.Value` | Getter and setter `NoThrow` | The base member whose contract `HolderDerived.Value` inherits. |
 | `HolderDerived.Value` | Empty `InheritDoc` | An inherited contract found in the overridden property of a base class. |
+| `HolderBothBase.Value` | Getter and setter `NoThrow` | The base property whose contract `HolderBoth.Value` inherits. |
+| `IHolderBoth.Value` | Getter and setter not `NoThrow` | An interface property whose contract `HolderBoth.Value` does not inherit. |
+| `HolderBoth.Value` | Empty `InheritDoc` | A property that both overrides a base property, `HolderBothBase.Value`, and implements an interface property, `IHolderBoth.Value`: the inherited contract is that of the overridden property. |
 
 In the tables above, `NoThrow` is the `ThrowBehavior.NoThrow` value of a contract, and a member that inherits its contract has an empty local contract. The members below inherit a contract and complete it with a local contract, which the client combines with the inherited one as specified in the *Inherited Contracts* section of the data model specification. They all inherit the contract of a member of `Completed`, named explicitly. The analyzer tests declare `Run` and the methods of `Completing` as methods that take a `string` named `value` and return an `int`, and both `Value` properties as `int` properties with a `get` and a `set` accessor.
 
@@ -63,4 +71,12 @@ The types below have invariants and no method or property contract. The catalog 
 
 Every other type has no invariant.
 
-The name was chosen so that it cannot match a real assembly. Do not remove this file or change its contracts without updating the tests that depend on it.
+### Version `2.0.0.0`
+
+`fake0123456789/2.0.0.0/contracts.json` describes a second version of the same assembly, with a single contract, so that a client can check that it selects the version of the catalog that matches the version of the assembly exactly, not a lower one. The analyzer tests compile the assembly with version `2.0.0.0` for this case, and declare `Versioned.Run` as a static method without parameters.
+
+| Method | Contract | Case tested |
+| ------ | -------- | ----------- |
+| `Versioned.Run()` | `NoThrow`, no precondition | A contract that version `1.0.0.0` does not have: it is found only if version `2.0.0.0` is selected. |
+
+The name was chosen so that it cannot match a real assembly. Do not remove these files or change their contracts without updating the tests that depend on them.

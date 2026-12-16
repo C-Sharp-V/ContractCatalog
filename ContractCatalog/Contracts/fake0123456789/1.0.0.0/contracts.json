@@ -348,6 +348,145 @@
             ]
           },
           {
+            "Signature": "Fake0123456789.MethodBase",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "Run",
+                "Contract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.MethodDerived",
+            "Methods": [
+              {
+                "InheritDoc": {},
+                "Signature": "Run",
+                "Contract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.BothBase",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "Run",
+                "Contract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.IBoth",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "Run",
+                "Contract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.Both",
+            "Methods": [
+              {
+                "InheritDoc": {},
+                "Signature": "Run",
+                "Contract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.HolderBothBase",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": null,
+                "Signature": "Value",
+                "GetterContract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.IHolderBoth",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": null,
+                "Signature": "Value",
+                "GetterContract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
+            "Signature": "Fake0123456789.HolderBoth",
+            "Methods": [],
+            "Properties": [
+              {
+                "InheritDoc": {},
+                "Signature": "Value",
+                "GetterContract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                },
+                "SetterContract": {
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ]
+          },
+          {
             "Signature": "Fake0123456789.Completed",
             "Methods": [
               {
