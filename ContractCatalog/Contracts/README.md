@@ -28,6 +28,9 @@ All the types are in the `Fake0123456789` namespace.
 | `BothBase.Run()` | `NoThrow`, no precondition | The base method whose contract `Both.Run()` inherits. |
 | `IBoth.Run()` | Not `NoThrow`, no precondition | An interface member whose contract `Both.Run()` does not inherit. |
 | `Both.Run()` | Empty `InheritDoc` | A method that both overrides a base method, `BothBase.Run()`, and implements an interface member, `IBoth.Run()`: the inherited contract is that of the overridden method. |
+| `Extensions.Measure(string)` | `NoThrow`, no precondition | An extension method, called in its reduced form `value.Measure()`: the client must look up the static method that the reduced form comes from. |
+| `Counter.op_Increment(Counter)` | `NoThrow`, no precondition | A user-defined `++` operator of a structure, called implicitly by `value++`. |
+| `Handler.Invoke()` | `NoThrow`, no precondition | The `Invoke` method of a delegate type. The contract is wrong on purpose, since a delegate runs whatever method it refers to: the analyzer must ignore it and treat an invocation as a call to an unknown target. |
 
 The properties and indexers below cover the same cases for the contracts of accessors. The analyzer tests declare each of them with both a `get` and a `set` accessor, whatever their contract.
 
