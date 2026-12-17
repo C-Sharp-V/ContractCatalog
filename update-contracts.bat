@@ -3,8 +3,11 @@ rem Runs adpt over the documentation files of the libraries covered by the catal
 rem Each documentation file is converted into Contracts\<assembly name>\<assembly version>\contracts.json. adpt updates an existing contract rather than replacing it, and writes the same file when the documentation is the same, so running this file again changes nothing until a library is updated.
 rem Only documentation files with the assembly of the same name next to them are converted, since the version of that assembly gives the name of the version directory.
 rem adpt is the command of the C-Sharp-V.AdptCommand dotnet tool, installed globally. Set ADPT to the path of another executable to use it instead.
-rem Usage: update-contracts.bat
+rem Usage: update-contracts.bat [release]
+rem release selects the release of .NET whose reference pack is converted, as a major version (10) or a major and minor version (10.0). By default, it is the latest release installed.
 setlocal EnableExtensions
+
+set "RELEASE=%~1"
 
 if "%ADPT%"=="" set "ADPT=adpt"
 "%ADPT%" --help >nul 2>&1
@@ -20,10 +23,14 @@ set /a UPDATED=0
 set /a UNCHANGED=0
 set /a FAILED=0
 
-rem The runtime is the reference pack of the latest release of .NET installed. Contracts of previous releases are kept, but no longer updated.
+rem The runtime is the reference pack of the latest release of .NET installed, or of the release given as argument. Contracts of other releases are kept, but not updated.
 call :FindRuntimeDocDir
 if "%RUNTIMEDOCDIR%"=="" (
-    echo No Microsoft.NETCore.App.Ref pack found under "%ProgramFiles%\dotnet\packs".
+    if "%RELEASE%"=="" (
+        echo No Microsoft.NETCore.App.Ref pack found under "%ProgramFiles%\dotnet\packs".
+    ) else (
+        echo No Microsoft.NETCore.App.Ref pack of .NET %RELEASE% found under "%ProgramFiles%\dotnet\packs".
+    )
     exit /b 1
 )
 call :ProcessDirectory "%RUNTIMEDOCDIR%"
@@ -44,10 +51,10 @@ if %FAILED% gtr 0 exit /b 1
 exit /b 0
 
 :FindRuntimeDocDir
-rem Directories are sorted as versions, so that 10.0 comes after 9.0. Preview releases are not valid versions, and are skipped.
+rem Directories are sorted as versions, so that 10.0 comes after 9.0. Preview releases are not valid versions, and are skipped. When RELEASE is set, only the packs of that release are considered.
 set "PACKDIR=%ProgramFiles%\dotnet\packs\Microsoft.NETCore.App.Ref"
 set "RUNTIMEDOCDIR="
-for /f "delims=" %%D in ('powershell -NoProfile -Command "$Pack = Get-ChildItem -Directory -LiteralPath $env:PACKDIR -ErrorAction SilentlyContinue | Where-Object { $_.Name -as [version] } | Sort-Object { [version]$_.Name } | Select-Object -Last 1; if ($Pack) { $Version = [version]$Pack.Name; Join-Path $Pack.FullName ('ref\net' + $Version.Major + '.' + $Version.Minor) }"') do set "RUNTIMEDOCDIR=%%D"
+for /f "delims=" %%D in ('powershell -NoProfile -Command "$Pack = Get-ChildItem -Directory -LiteralPath $env:PACKDIR -ErrorAction SilentlyContinue | Where-Object { $Version = $_.Name -as [version]; $Version -and (-not $env:RELEASE -or $env:RELEASE -eq ('' + $Version.Major) -or $env:RELEASE -eq ('' + $Version.Major + '.' + $Version.Minor)) } | Sort-Object { [version]$_.Name } | Select-Object -Last 1; if ($Pack) { $Version = [version]$Pack.Name; Join-Path $Pack.FullName ('ref\net' + $Version.Major + '.' + $Version.Minor) }"') do set "RUNTIMEDOCDIR=%%D"
 exit /b 0
 
 :ProcessPackage

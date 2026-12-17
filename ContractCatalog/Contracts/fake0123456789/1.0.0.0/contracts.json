@@ -425,6 +425,54 @@
             "Properties": []
           },
           {
+            "Signature": "Fake0123456789.Extensions",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "Measure(System.String)",
+                "Contract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.Counter",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "op_Increment(Fake0123456789.Counter)",
+                "Contract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
+            "Signature": "Fake0123456789.Handler",
+            "Methods": [
+              {
+                "InheritDoc": null,
+                "Signature": "Invoke",
+                "Contract": {
+                  "ThrowBehavior": "NoThrow",
+                  "Preconditions": [],
+                  "Postconditions": [],
+                  "Exceptions": []
+                }
+              }
+            ],
+            "Properties": []
+          },
+          {
             "Signature": "Fake0123456789.HolderBothBase",
             "Methods": [],
             "Properties": [
