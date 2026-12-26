@@ -8,6 +8,18 @@ Contracts/<assembly name>/<assembly version>/contracts.json
 
 Each file uses the code contract file format version 3.0, and the version directory name is the assembly version with four parts, in canonical form. See the Packer section of the [specification](../../Doc/ContractCatalog-Specification.md). Files other than `contracts.json`, such as this one, are ignored by the packer.
 
+## Contracts written by hand
+
+adpt writes the contracts of the .NET libraries from their documentation. The contracts below are written by hand, because the documentation states the condition in a form that no pattern matches, or not at all. The `Source` member of their conditions is `Manual`, so that adpt keeps them when it updates a file.
+
+| Member | Condition |
+| ------ | --------- |
+| `System.Diagnostics.Stopwatch.Elapsed` | Postcondition `result >= System.TimeSpan.Zero` |
+| `System.Threading.Thread.Sleep(int)` | Precondition `millisecondsTimeout >= -1` |
+| `System.Threading.Thread.Sleep(TimeSpan)` | Precondition on `timeout.TotalMilliseconds`, from -1 to `int.MaxValue` |
+| `System.Threading.Tasks.Task.Delay(int)`, with or without a cancellation token | Precondition `millisecondsDelay >= -1` |
+| `System.Threading.Tasks.Task.Delay(TimeSpan)`, with or without a cancellation token | Precondition on `delay.TotalMilliseconds`, from -1 to 4294967294 |
+
 ## Test assembly `fake0123456789`
 
 `fake0123456789/1.0.0.0/contracts.json` describes no real assembly. It is written by hand, not produced by adpt, and gives clients of the catalog contracts to test cases that the contracts of real libraries don't contain. The C#V analyzer tests compile an assembly with this name and version from source, declaring the types and methods below, and check how the analyzer follows these contracts.
