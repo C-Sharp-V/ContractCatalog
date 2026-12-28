@@ -76,7 +76,7 @@
     <ItemGroup>
         <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="7.0.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         <PackageReference Include="C-Sharp-V.DataModel" Version="7.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
-        <PackageReference Include="C-Sharp-V.StrykerTools" Version="1.5.1" PrivateAssets="All" />
+        <PackageReference Include="C-Sharp-V.StrykerTools" Version="1.6.0" PrivateAssets="All" />
     </ItemGroup>
 
 </Project>
