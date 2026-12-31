@@ -19,6 +19,24 @@ adpt writes the contracts of the .NET libraries from their documentation. The co
 | `System.Threading.Thread.Sleep(TimeSpan)` | Precondition on `timeout.TotalMilliseconds`, from -1 to `int.MaxValue` |
 | `System.Threading.Tasks.Task.Delay(int)`, with or without a cancellation token | Precondition `millisecondsDelay >= -1` |
 | `System.Threading.Tasks.Task.Delay(TimeSpan)`, with or without a cancellation token | Precondition on `delay.TotalMilliseconds`, from -1 to 4294967294 |
+| All the methods of `System.Math` and `System.MathF` that take `double` or `float`, except those listed below | Postconditions on NaN and on the range of the result, and preconditions for `Clamp`, `Round` with a mode and `Sign` |
+| `System.Math.Abs` of a signed integer, `BigMul(int, int)`, `BigMul(uint, uint)`, and `Clamp`, `DivRem`, `Max`, `Min` and `Sign` of integers | Postconditions, and preconditions for `Abs` and `DivRem` |
+| `System.Math.Clamp(decimal, decimal, decimal)` | Postconditions |
+
+### `System.Math` and `System.MathF`
+
+These contracts follow three rules:
++ A precondition only prevents an exception. `Math.Sqrt(-1)` is NaN, and has no precondition.
++ The postconditions describe NaN, and give the range of the result when it is known. The result can be infinite.
++ A postcondition is true for the C# code itself: its text, compiled and run after the call, gives `true`. The tests of CawdTranslation check it with the methods of .NET.
+
+These methods have no condition, or only preconditions:
++ `Abs`, `Max`, `Min`, `Floor`, `Ceiling`, `Truncate` and `Round(value)` of `double` and `float`, and all the methods of `decimal` other than `Clamp`: CawdTranslation knows their exact result.
++ `DivRem(sbyte, sbyte)` and `DivRem(short, short)`: -128 / -1 gives -128 without exception, so the quotient and the remainder don't always give the first argument back.
++ `DivRem` with an `out` parameter, whose name, `result`, is that of the returned value in a condition.
++ `BigMul` that returns the high part of the product, an `Int128` or a `UInt128`.
+
+adpt generates the precondition `max >= min` for `Clamp` of `double` and `float`, which also rejects NaN, although .NET accepts it. It is replaced by `!(min > max)`: remove the generated one if adpt adds it again.
 
 ## Test assembly `fake0123456789`
 

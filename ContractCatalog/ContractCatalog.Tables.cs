@@ -83,7 +83,7 @@ public static partial class ContractCatalog
             return true;
         }
 
-        typeName = string.None;
+        typeName = Always.EmptyString;
         return false;
     }
 
