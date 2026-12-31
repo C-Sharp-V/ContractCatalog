@@ -108,7 +108,7 @@ public static partial class ContractCatalog
         }
         else
         {
-            assemblyName = string.None;
+            assemblyName = Always.EmptyString;
             version = new Version();
         }
     }
