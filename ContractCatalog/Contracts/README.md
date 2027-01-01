@@ -36,6 +36,8 @@ These methods have no condition, or only preconditions:
 + `DivRem` with an `out` parameter, whose name, `result`, is that of the returned value in a condition.
 + `BigMul` that returns the high part of the product, an `Int128` or a `UInt128`.
 
+The result of `System.MathF.ReciprocalSqrtEstimate` depends on the processor for a negative subnormal value: NaN with AVX-512, and negative infinity without it. Its contract says nothing about the result for these values.
+
 adpt generates the precondition `max >= min` for `Clamp` of `double` and `float`, which also rejects NaN, although .NET accepts it. It is replaced by `!(min > max)`: remove the generated one if adpt adds it again.
 
 ## Test assembly `fake0123456789`
